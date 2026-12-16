@@ -1,0 +1,6 @@
+*
+!config.m4
+!*.h
+!*.c
+!tests/
+!tests/*.php

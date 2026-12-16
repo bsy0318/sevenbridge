@@ -1,0 +1,18 @@
+<?php
+if (!extension_loaded('sevenbridge') || function_exists('each') || function_exists('utf8_encode')) {
+    throw new RuntimeException('Disabled functions were restored');
+}
+if (!function_exists('mb_ereg')) {
+    function mb_ereg($pattern, $string, &$matches = null) {
+        throw new RuntimeException('Unexpected user callback');
+    }
+}
+if (mbereg('a', 'a', $matches) !== false) {
+    throw new RuntimeException('Disabled target was accessible');
+}
+$key = str_repeat('K', 16);
+if (function_exists('mcrypt_encrypt') ||
+    Legacy_Rijndael::mcrypt_encrypt('rijndael-128', $key, 'data', 'cbc', str_repeat('x', 16)) !== false) {
+    throw new RuntimeException('Disabled encryption was accessible');
+}
+echo "disable_functions checks passed\n";
