@@ -73,7 +73,9 @@ static void legacy_strftime(INTERNAL_FUNCTION_PARAMETERS, bool gm, bool helper)
     bool now = true;
     ZEND_PARSE_PARAMETERS_START(helper ? 3 : 1, helper ? 3 : 2)
         Z_PARAM_STR_OR_NULL(format)
-        Z_PARAM_OPTIONAL
+        if (!helper) {
+            Z_PARAM_OPTIONAL
+        }
         Z_PARAM_LONG_OR_NULL(timestamp, now)
         if (helper) {
             Z_PARAM_BOOL(gm)
