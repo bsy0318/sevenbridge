@@ -1,5 +1,9 @@
 *
 !config.m4
+!CMakeLists.txt
+!CMakePresets.json
+!cmake/
+!cmake/*.cmake
 !*.h
 !*.c
 !tests/

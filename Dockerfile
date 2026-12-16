@@ -5,6 +5,17 @@ RUN if ! php --ri mbstring >/dev/null; then \
         && docker-php-ext-install -j2 mbstring; \
     fi
 
+FROM base AS cmake-build
+RUN apt-get update && apt-get install -y --no-install-recommends cmake
+WORKDIR /tmp/sevenbridge
+COPY CMakeLists.txt CMakePresets.json *.h *.c ./
+COPY cmake/ cmake/
+COPY tests/ tests/
+RUN cmake --workflow --preset linux
+
+FROM scratch AS package
+COPY --from=cmake-build /tmp/sevenbridge/dist/*.zip* /
+
 FROM base AS build
 WORKDIR /tmp/sevenbridge
 COPY config.m4 *.h *.c ./
