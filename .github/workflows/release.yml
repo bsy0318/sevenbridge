@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: PHP ${{ matrix.target.php }} ${{ matrix.threading }} / ${{ matrix.target.runner }}
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { runner: ubuntu-24.04, php: '8.5', ts: zts, nts: cli }
+          - { runner: ubuntu-24.04, php: '8.6', ts: zts, nts: nts }
+          - { runner: windows-2022, php: '8.5', compiler: vs17 }
+          - { runner: windows-2025, php: '8.6', compiler: vs18 }
+        threading: [ts, nts]
+    outputs:
+      total: ${{ strategy.job-total }}
+    env:
+      PHP_SERIES: ${{ matrix.target.php }}
+      THREADING: ${{ matrix.threading }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(awk -F '"' '/^#define SEVENBRIDGE_VERSION / {print $2}' sevenbridge.h)
+          if [[ -z "$version" || "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must match SEVENBRIDGE_VERSION ($version)"
+            exit 1
+          fi
+
+      - name: Build and test on Linux
+        if: runner.os == 'Linux'
+        env:
+          FLAVOR: ${{ matrix.target[matrix.threading] }}
+        run: |
+          docker build --build-arg "PHP_IMAGE=php:$PHP_SERIES-$FLAVOR-trixie" \
+            --target package --output type=local,dest=dist .
+
+      - name: Build and test on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/scripts/build-windows.ps1 -Compiler ${{ matrix.target.compiler }}
+
+      - name: Verify package and extract the tested module
+        run: python .github/scripts/stage.py
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sevenbridge-${{ runner.os }}-php${{ matrix.target.php }}-${{ matrix.threading }}
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Verify release assets and publish tags
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: sevenbridge-*
+          merge-multiple: true
+          path: release/
+
+      - name: Check all targets and generate SHA256SUMS
+        env:
+          TOTAL: ${{ needs.build.outputs.total }}
+        run: |
+          cp LICENSE NOTICE release/
+          cd release
+          shopt -s nullglob
+          packages=(*.zip)
+          modules=(*.dll *.so)
+          test "${#packages[@]}" -eq "$TOTAL"
+          test "${#modules[@]}" -eq "$TOTAL"
+          sha256sum LICENSE NOTICE "${packages[@]}" "${modules[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+
+      - name: Publish to GitHub Releases
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+              --title "SevenBridge $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          fi
