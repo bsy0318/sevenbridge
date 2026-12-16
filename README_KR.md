@@ -9,6 +9,7 @@
   <img src="docs/badges.svg" alt="버전 1.1.0 · PHP 8.5 및 8.6 검증 · CMake 3.25 이상 · Windows 및 Linux">
 </p>
 <p align="center">
+  <a href="https://github.com/bsy0318/sevenbridge/releases">다운로드</a> &nbsp;·&nbsp;
   <a href="#빠른-시작">빠른 시작</a> &nbsp;·&nbsp;
   <a href="#설치">설치</a> &nbsp;·&nbsp;
   <a href="#소스-빌드">소스 빌드</a> &nbsp;·&nbsp;
@@ -64,12 +65,14 @@ php --ini
 
 ### 2. 확장 파일 복사
 
-첫 번째 명령의 출력값과 일치하는 패키지를 선택한 후 해당 확장 파일을 `extension_dir`에 복사합니다. **TS**(Thread Safe)와 **NTS**(Non-Thread Safe)는 각각 스레드 안전성을 활성화한 빌드와 비활성화한 빌드를 의미합니다. Linux에서는 배포판 및 libc와의 호환성도 확인해야 합니다.
+[GitHub Releases](https://github.com/bsy0318/sevenbridge/releases)에서 첫 번째 명령의 출력값과 일치하는 ZIP을 받습니다. ZIP에는 확장 모듈, INI 설정 예시, 테스트 스크립트, 라이선스 문서가 들어 있습니다. **TS**는 스레드 안전성을 활성화한 빌드이고 **NTS**는 비활성화한 빌드입니다. Linux 패키지는 Debian Trixie의 glibc 환경에서 빌드합니다.
 
-| 운영체제 | 검증한 PHP 빌드 | `extension_dir`에 복사할 파일 |
+| 운영체제 | PHP 빌드 | `extension_dir`에 복사할 파일 |
 | --- | --- | --- |
-| Windows x64 | `8.5.13-64-ts` 또는 `8.5.13-64-nts` | `php_sevenbridge.dll` |
-| Linux x86-64 | `8.5.13-64-nts` 또는 `8.6.0-64-ts` | `sevenbridge.so` |
+| Windows x64 | 8.5 및 8.6, TS·NTS | `php_sevenbridge.dll` |
+| Linux x86-64 | 8.5 및 8.6, TS·NTS | `sevenbridge.so` |
+
+DLL이나 SO만 받을 수도 있습니다. 파일명에 운영체제와 PHP 빌드 정보가 포함되어 있으므로 `SHA256SUMS`로 검증한 뒤 위 표의 파일명으로 변경해 복사합니다. Windows에서는 `Get-FileHash -Algorithm SHA256 <파일명>`으로 해시를 비교하고, Linux에서는 `sha256sum --check --ignore-missing SHA256SUMS`로 검증합니다.
 
 ### 3. PHP 설정
 
@@ -108,6 +111,10 @@ php tests/run.php
 ## 소스 빌드
 
 [CMake 프리셋](https://cmake.org/cmake/help/v3.25/manual/cmake-presets.7.html#workflow-preset)을 사용하여 빌드 환경 구성, 확장 모듈 빌드, CTest 검사 4종 및 ZIP 패키지 생성까지 일괄 수행할 수 있습니다. 검사에 실패하면 패키지를 생성하지 않고 작업을 중단합니다.
+
+### GitHub Actions
+
+[Release 워크플로](https://github.com/bsy0318/sevenbridge/actions/workflows/release.yml)를 `main`에서 수동 실행하면 릴리즈를 게시하지 않고 8개 조합을 검증합니다. 배포하려면 `sevenbridge.h`의 `SEVENBRIDGE_VERSION`과 일치하는 태그를 `v1.1.0` 형식으로 푸시합니다. 모든 빌드와 테스트가 통과하면 릴리즈를 만들거나 기존 릴리즈의 첨부 파일을 갱신합니다. GitHub 화면에서 직접 릴리즈를 게시해도 워크플로가 실행됩니다.
 
 ### PowerShell
 
@@ -280,6 +287,7 @@ SevenBridge를 운영 환경에 적용하기 전에 실제 애플리케이션에
 | 구분 | PHP 버전 | 환경 | 검증 결과 |
 | --- | --- | --- | --- |
 | 기존 동작 검증 | 7.0.33, 7.1.33, 7.2.34, 7.3.33, 7.4.33 | Linux 또는 Windows | 버전별 공통 검사 52개 통과 |
+| GitHub Actions | 8.5.13 및 8.6.0 | Windows x64 및 Linux x86-64, TS·NTS | 8개 빌드에서 각각 CTest 검사 4종 통과 |
 | 확장 동작 검증 | 8.5.13 | Windows x64 TS·NTS, Linux x86-64 NTS | 공통 및 로드 검사 53개, 확장 검사 94개 통과 |
 | 확장 동작 검증 | 8.6.0 | Linux x86-64 TS (mbregex 제외) | 공통 및 로드 검사 53개, 확장 검사 110개 통과 |
 

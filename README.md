@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/bsy0318/sevenbridge/releases">Downloads</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
   <a href="#install">Install</a> &nbsp;·&nbsp;
   <a href="#build">Build</a> &nbsp;·&nbsp;
@@ -59,12 +60,14 @@ php --ini
 
 Select an extension binary that matches the target PHP version, CPU architecture, and thread safety configuration. **TS** denotes a thread-safe build; **NTS** denotes a non-thread-safe build. On Linux, also check compatibility with the target distribution and C library.
 
-Copy the corresponding file to the directory specified by `extension_dir`.
+Download the matching ZIP from [GitHub Releases](https://github.com/bsy0318/sevenbridge/releases). It includes the module, a sample INI file, tests and license files. Linux packages are built on Debian Trixie with glibc.
 
-| Platform | Tested builds | File to copy into `extension_dir` |
+| Platform | PHP builds | File to copy into `extension_dir` |
 | --- | --- | --- |
-| Windows x64 | PHP 8.5.13 TS or NTS | `php_sevenbridge.dll` |
-| Linux x86-64 | PHP 8.5.13 NTS or 8.6.0 TS | `sevenbridge.so` |
+| Windows x64 | 8.5 and 8.6, TS and NTS | `php_sevenbridge.dll` |
+| Linux x86-64 | 8.5 and 8.6, TS and NTS | `sevenbridge.so` |
+
+Standalone DLL and SO downloads include the platform and PHP build in their filenames. Check the original download against `SHA256SUMS` before renaming it to the filename above. Use `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum --check --ignore-missing SHA256SUMS` on Linux.
 
 ### 2. Enable the extension
 
@@ -98,6 +101,10 @@ Verify that `php --ri sevenbridge` reports `sevenbridge => enabled` and that all
 ## Build
 
 The [CMake workflows](https://cmake.org/cmake/help/v3.25/manual/cmake-presets.7.html#workflow-preset) configure the build environment, compile the extension, run four CTest suites, and create the distribution package. If any test fails, the workflow terminates without creating a package.
+
+### GitHub Actions
+
+Run [Release](https://github.com/bsy0318/sevenbridge/actions/workflows/release.yml) on `main` to test all eight builds without publishing. To publish, push a tag such as `v1.1.0` that matches `SEVENBRIDGE_VERSION` in `sevenbridge.h`. Once every build passes, the workflow creates the release or updates its assets. Publishing a release in the GitHub UI also triggers the workflow.
 
 ### PowerShell
 
@@ -251,6 +258,7 @@ The `mbereg()` alias follows the PHP 7 return-value convention for the length of
 | Role | PHP | Environment | Passed checks |
 | --- | --- | --- | --- |
 | PHP 7 reference | 7.0.33, 7.1.33, 7.2.34, 7.3.33, 7.4.33 | Linux or Windows | 52 per version |
+| GitHub Actions | 8.5.13 and 8.6.0 | Windows x64 and Linux x86-64, TS and NTS | 4 CTest suites for each of 8 builds |
 | Native extension | 8.5.13 | Windows x64 TS and NTS, Linux x86-64 NTS | 53 compatibility and load checks + 94 extension checks |
 | PCRE2 fallback | 8.6.0 | Linux x86-64 TS without mbregex | 53 compatibility and load checks + 110 extension checks |
 
