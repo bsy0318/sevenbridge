@@ -8,7 +8,7 @@ RUN if ! php --ri mbstring >/dev/null; then \
 FROM base AS cmake-build
 RUN apt-get update && apt-get install -y --no-install-recommends cmake
 WORKDIR /tmp/sevenbridge
-COPY CMakeLists.txt CMakePresets.json *.h *.c ./
+COPY CMakeLists.txt CMakePresets.json LICENSE NOTICE *.h *.c ./
 COPY cmake/ cmake/
 COPY tests/ tests/
 RUN cmake --workflow --preset linux
@@ -31,8 +31,10 @@ RUN php -d extension="$PWD/modules/sevenbridge.so" tests/run.php \
 
 FROM scratch AS artifact
 COPY --from=build /tmp/sevenbridge/modules/sevenbridge.so /sevenbridge.so
+COPY LICENSE NOTICE /
 
 FROM base AS runtime
+COPY LICENSE NOTICE /usr/local/share/licenses/sevenbridge/
 COPY --from=build /tmp/sevenbridge/modules/sevenbridge.so /tmp/sevenbridge.so
 RUN mv /tmp/sevenbridge.so "$(php-config --extension-dir)/sevenbridge.so" \
     && docker-php-ext-enable sevenbridge && php --ri sevenbridge

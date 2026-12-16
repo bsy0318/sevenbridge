@@ -1,5 +1,7 @@
 *
 !config.m4
+!LICENSE
+!NOTICE
 !CMakeLists.txt
 !CMakePresets.json
 !cmake/

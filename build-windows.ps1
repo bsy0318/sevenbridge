@@ -49,6 +49,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Disabled function tests failed' }
     & $php @options -d sevenbridge.allow_ecb_encrypt=1 "$PSScriptRoot\tests\ecb.php"
     if ($LASTEXITCODE -ne 0) { throw 'ECB compatibility tests failed' }
+    Copy-Item -LiteralPath "$PSScriptRoot\LICENSE", "$PSScriptRoot\NOTICE" -Destination (Split-Path -Parent $dll)
     Get-FileHash -LiteralPath $dll -Algorithm SHA256
 } finally {
     Pop-Location

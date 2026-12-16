@@ -16,7 +16,8 @@
   <a href="#build">Build</a> &nbsp;·&nbsp;
   <a href="#api-coverage">API coverage</a> &nbsp;·&nbsp;
   <a href="#security">Security</a> &nbsp;·&nbsp;
-  <a href="#test-matrix">Test matrix</a>
+  <a href="#test-matrix">Test matrix</a> &nbsp;·&nbsp;
+  <a href="#license">License</a>
 </p>
 
 **SevenBridge** is a native PHP extension that provides selected PHP 7.0–7.4 functions and methods on newer PHP versions. Once the extension is loaded, applications can continue to call `each()`, `mbereg()`, and `Legacy_Rijndael::blockSize()` without including a separate PHP bootstrap file.
@@ -184,10 +185,12 @@ On Windows, run the following command in an x64 MSVC Developer PowerShell enviro
 
 ### Package contents
 
-CMake generates a versioned ZIP archive and its SHA-256 checksum file (`.sha256`) in `dist/`. Each archive contains the extension binary for the target platform, a sample INI file, and the test scripts.
+CMake generates a versioned ZIP archive and its SHA-256 checksum file (`.sha256`) in `dist/`. Each archive contains the extension binary for the target platform, the license and contact information, a sample INI file, and the test scripts.
 
 ```text
 SevenBridge-1.1.0-Linux-x86_64-php8.6.0-64-ts/
+├── LICENSE
+├── NOTICE
 ├── sevenbridge.so
 ├── conf.d/
 │   └── 30-sevenbridge.ini
@@ -261,6 +264,12 @@ php -d sevenbridge.allow_ecb_encrypt=1 tests/ecb.php
 To verify the reference behavior on PHP 7, run `php tests/compat.php` with `mbstring` and mbregex enabled.
 
 Before deploying SevenBridge, verify function return values, error handling, character encoding, date formatting, and the ability to decrypt existing ciphertext in the target application.
+
+## License
+
+SevenBridge is available for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+**For commercial use**, email [webesnw@gmail.com](mailto:webesnw@gmail.com) to request a separate license.
 
 ---
 

@@ -58,6 +58,7 @@ add_custom_target(check
 
 file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/30-sevenbridge.ini" CONTENT "extension=$<TARGET_FILE_NAME:sevenbridge>\n")
 install(TARGETS sevenbridge LIBRARY DESTINATION .)
+install(FILES LICENSE NOTICE DESTINATION .)
 install(FILES "${CMAKE_BINARY_DIR}/30-sevenbridge.ini" DESTINATION conf.d)
 install(FILES tests/compat.php tests/run.php tests/disabled.php tests/ecb.php DESTINATION tests)
 

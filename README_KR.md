@@ -14,7 +14,8 @@
   <a href="#소스-빌드">소스 빌드</a> &nbsp;·&nbsp;
   <a href="#지원-함수-및-메서드">지원 함수 및 메서드</a> &nbsp;·&nbsp;
   <a href="#호환성-및-보안-유의사항">호환성 및 보안</a> &nbsp;·&nbsp;
-  <a href="#검증-환경">검증 환경</a>
+  <a href="#검증-환경">검증 환경</a> &nbsp;·&nbsp;
+  <a href="#라이선스">라이선스</a>
 </p>
 
 **SevenBridge**는 PHP 7.0~7.4에서 사용하던 일부 함수와 메서드를 최신 PHP 환경에서도 기존 이름으로 호출할 수 있도록 구현한 C 언어 기반 PHP 확장 모듈입니다.
@@ -164,7 +165,7 @@ docker build --target package --output type=local,dest=./dist .
 docker build --build-arg PHP_IMAGE=php:8.5.13 --target artifact --output type=local,dest=./dist/linux-8.5.13-64-nts .
 ```
 
-첫 번째 명령으로 ZIP 패키지와 체크섬 파일을 생성합니다. 두 번째 명령은 `sevenbridge.so` 파일만 생성합니다. `PHP_IMAGE`를 지정하지 않으면 `php:8.6-cli` 이미지를 사용합니다. 이미지에 `mbstring`이 없는 경우에는 mbregex를 제외한 구성으로 설치하여 PCRE2 기반 대체 구현의 동작을 검증합니다.
+첫 번째 명령으로 ZIP 패키지와 체크섬 파일을 생성합니다. 두 번째 명령은 `sevenbridge.so`와 함께 `LICENSE`, `NOTICE` 파일을 내보냅니다. `PHP_IMAGE`를 지정하지 않으면 `php:8.6-cli` 이미지를 사용합니다. 이미지에 `mbstring`이 없는 경우에는 mbregex를 제외한 구성으로 설치하여 PCRE2 기반 대체 구현의 동작을 검증합니다.
 
 </details>
 
@@ -190,10 +191,12 @@ Windows에서는 x64 MSVC 개발자 PowerShell에서 다음 스크립트를 실�
 
 ### 배포 패키지 구성
 
-CMake는 `dist/` 디렉터리에 환경별 ZIP 패키지와 SHA-256 체크섬 파일을 생성합니다. 각 패키지에는 대상 환경에 맞는 확장 파일 1개, 설정 파일 예시 및 검증 스크립트가 포함됩니다.
+CMake는 `dist/` 디렉터리에 환경별 ZIP 패키지와 SHA-256 체크섬 파일을 생성합니다. 각 패키지에는 대상 환경에 맞는 확장 파일 1개, 라이선스와 문의처, 설정 파일 예시 및 검증 스크립트가 포함됩니다.
 
 ```text
 SevenBridge-1.1.0-Linux-x86_64-php8.6.0-64-ts/
+├── LICENSE
+├── NOTICE
 ├── sevenbridge.so
 ├── conf.d/
 │   └── 30-sevenbridge.ini
@@ -300,6 +303,12 @@ php tests/compat.php
 ```
 
 `tests/compat.php`는 PHP 7.x와 SevenBridge를 로드한 상위 버전의 PHP에서 동일한 함수를 호출하여 호환성을 검증하는 스크립트입니다.
+
+## 라이선스
+
+SevenBridge는 [PolyForm Noncommercial License 1.0.0](LICENSE)에 따라 비상업적 목적으로 사용할 수 있습니다.
+
+**상업적 이용이 필요하시면** [webesnw@gmail.com](mailto:webesnw@gmail.com)으로 별도 라이선스를 문의해 주세요.
 
 ---
 
