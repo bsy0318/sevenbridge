@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="542" height="24" viewBox="0 0 542 24" role="img" aria-label="Version 1.1.0. Tested on PHP 8.5 and 8.6. CMake 3.25 or later. Windows and Linux.">
+  <g font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">
+    <rect width="108" height="24" rx="5" fill="#334155"/>
+    <path fill="#117269" d="M60 0h43q5 0 5 5v14q0 5-5 5H60z"/>
+    <text x="30" y="16">version</text><text x="84" y="16">1.1.0</text>
+    <rect x="118" width="117" height="24" rx="5" fill="#334155"/>
+    <path fill="#5455a5" d="M160 0h70q5 0 5 5v14q0 5-5 5h-70z"/>
+    <text x="139" y="16">PHP</text><text x="197" y="16">8.5 · 8.6</text>
+    <rect x="245" width="116" height="24" rx="5" fill="#334155"/>
+    <path fill="#245995" d="M303 0h53q5 0 5 5v14q0 5-5 5h-53z"/>
+    <text x="274" y="16">CMake</text><text x="332" y="16">3.25+</text>
+    <rect x="371" width="171" height="24" rx="5" fill="#334155"/>
+    <path fill="#425482" d="M410 0h127q5 0 5 5v14q0 5-5 5H410z"/>
+    <text x="390" y="16">OS</text><text x="476" y="16">Windows · Linux</text>
+  </g>
+</svg>
