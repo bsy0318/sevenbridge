@@ -115,7 +115,7 @@ static void mb_match(INTERNAL_FUNCTION_PARAMETERS, bool ci, bool anchored)
     zend_long offset = 0, length = 0;
     bool found = regex && match_at(regex, subject, 0, &regs, &offset, &length, false);
     if (regex) zend_string_release(regex);
-    if (output && !EG(exception)) {
+    if (output && !EG(exception) && (found || sevenbridge_php7_minor > 0)) {
         if (!found) array_init(&regs);
         ZEND_TRY_ASSIGN_VALUE(output, &regs);
     } else {

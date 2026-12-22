@@ -2,10 +2,13 @@
 #include "Zend/zend_attributes.h"
 #include "Zend/zend_weakrefs.h"
 #include "ext/standard/info.h"
+#include "ext/standard/html.h"
 
 ZEND_DECLARE_MODULE_GLOBALS(sevenbridge)
+unsigned int sevenbridge_php7_minor;
 
 PHP_INI_BEGIN()
+    PHP_INI_ENTRY("sevenbridge.php7_version", "7.0", PHP_INI_SYSTEM, NULL)
     PHP_INI_ENTRY("sevenbridge.allow_ecb_encrypt", "0", PHP_INI_SYSTEM, NULL)
 PHP_INI_END()
 
@@ -185,15 +188,24 @@ static void convert_latin1(INTERNAL_FUNCTION_PARAMETERS, bool encode)
     ZEND_PARSE_PARAMETERS_START(1, 1)
         Z_PARAM_STR_OR_NULL(input)
     ZEND_PARSE_PARAMETERS_END();
-    zend_function *fn = zend_fetch_function_str(ZEND_STRL("mb_convert_encoding"));
-    if (!fn || fn->type != ZEND_INTERNAL_FUNCTION) RETURN_FALSE;
-    zval args[3];
-    ZVAL_STR(&args[0], input ? input : ZSTR_EMPTY_ALLOC());
-    ZVAL_STRING(&args[encode ? 1 : 2], "UTF-8");
-    ZVAL_STRING(&args[encode ? 2 : 1], "ISO-8859-1");
-    zend_call_known_function(fn, NULL, NULL, return_value, 3, args, NULL);
-    zval_ptr_dtor(&args[1]);
-    zval_ptr_dtor(&args[2]);
+    if (!input || !ZSTR_LEN(input)) RETURN_EMPTY_STRING();
+    size_t length = ZSTR_LEN(input), n = 0;
+    const unsigned char *bytes = (const unsigned char *)ZSTR_VAL(input);
+    zend_string *out = zend_string_safe_alloc(encode ? 2 : 1, length, 0, false);
+    for (size_t i = 0; i < length;) {
+        if (encode) {
+            unsigned char c = bytes[i++];
+            if (c >= 128) ZSTR_VAL(out)[n++] = (char)(0xc0 | (c >> 6));
+            ZSTR_VAL(out)[n++] = c < 128 ? (char)c : (char)(0x80 | (c & 63));
+        } else {
+            zend_result status;
+            unsigned int c = php_next_utf8_char(bytes, length, &i, &status);
+            ZSTR_VAL(out)[n++] = status == SUCCESS && c <= 255 ? (char)c : '?';
+        }
+    }
+    ZSTR_LEN(out) = n;
+    ZSTR_VAL(out)[n] = 0;
+    RETURN_STR(out);
 }
 
 PHP_FUNCTION(safe_utf8_encode) { convert_latin1(INTERNAL_FUNCTION_PARAM_PASSTHRU, true); }
@@ -268,18 +280,27 @@ PHP_MINIT_FUNCTION(sevenbridge)
         php_error_docref(NULL, E_WARNING, "Legacy_Rijndael is already registered");
         return FAILURE;
     }
+    REGISTER_INI_ENTRIES();
+    const char *reference = zend_ini_string(ZEND_STRL("sevenbridge.php7_version"), false);
+    if (!reference || strlen(reference) != 3 || strncmp(reference, "7.", 2) || reference[2] < '0' || reference[2] > '4') {
+        php_error_docref(NULL, E_WARNING, "sevenbridge.php7_version must be 7.0, 7.1, 7.2, 7.3 or 7.4");
+        UNREGISTER_INI_ENTRIES();
+        return FAILURE;
+    }
+    sevenbridge_php7_minor = (unsigned int)(reference[2] - '0');
     if (sevenbridge_register_aliases() == FAILURE) return FAILURE;
     if (sevenbridge_register_standard() == FAILURE) return FAILURE;
+    if (sevenbridge_register_arguments() == FAILURE) return FAILURE;
     if (sevenbridge_register_methods() == FAILURE) return FAILURE;
     if (sevenbridge_register_optional() == FAILURE) return FAILURE;
+    if (sevenbridge_register_runtime(module_number) == FAILURE) return FAILURE;
     if (sevenbridge_register_modules(module_number) == FAILURE) return FAILURE;
     if (zend_hash_str_exists(CG(function_table), ZEND_STRL("filter_var"))) {
-        REGISTER_LONG_CONSTANT("FILTER_SANITIZE_MAGIC_QUOTES", 523, CONST_PERSISTENT);
+        REGISTER_LONG_CONSTANT("FILTER_SANITIZE_MAGIC_QUOTES", 521, CONST_PERSISTENT);
         REGISTER_LONG_CONSTANT("FILTER_FLAG_SCHEME_REQUIRED", 65536, CONST_PERSISTENT);
         REGISTER_LONG_CONSTANT("FILTER_FLAG_HOST_REQUIRED", 131072, CONST_PERSISTENT);
     }
     if (sevenbridge_register_missing(fallbacks) == FAILURE) return FAILURE;
-    REGISTER_INI_ENTRIES();
     zend_class_entry ce;
     INIT_CLASS_ENTRY(ce, "Legacy_Rijndael", rijndael_methods);
     zend_class_entry *rijndael = zend_register_internal_class(&ce);
@@ -295,11 +316,17 @@ PHP_MINIT_FUNCTION(sevenbridge)
     REGISTER_LONG_CONSTANT("MCRYPT_DEV_RANDOM", 0, CONST_PERSISTENT);
     REGISTER_LONG_CONSTANT("MCRYPT_DEV_URANDOM", 1, CONST_PERSISTENT);
     REGISTER_LONG_CONSTANT("MCRYPT_RAND", 2, CONST_PERSISTENT);
+    sevenbridge_language_start();
+    sevenbridge_filters(true);
+    sevenbridge_method_arguments(true);
     return SUCCESS;
 }
 
 PHP_MSHUTDOWN_FUNCTION(sevenbridge)
 {
+    sevenbridge_language_stop();
+    sevenbridge_filters(false);
+    sevenbridge_method_arguments(false);
     php_stream_filter_unregister_factory("string.strip_tags");
     UNREGISTER_INI_ENTRIES();
     return SUCCESS;
@@ -311,6 +338,10 @@ PHP_RINIT_FUNCTION(sevenbridge)
     ZEND_TSRMLS_CACHE_UPDATE();
 #endif
     SB_G(subject) = NULL;
+    ZVAL_UNDEF(&SB_G(runtime));
+    SB_G(loading) = false;
+    SB_G(oci_debug) = false;
+    SB_G(lambda_id) = 0;
     zend_hash_init(&SB_G(streams), 0, NULL, NULL, false);
     zend_hash_init(&SB_G(cursors), 0, NULL, NULL, false);
     SB_G(regex) = NULL;
@@ -322,6 +353,8 @@ PHP_RINIT_FUNCTION(sevenbridge)
 
 PHP_RSHUTDOWN_FUNCTION(sevenbridge)
 {
+    zval_ptr_dtor(&SB_G(runtime));
+    ZVAL_UNDEF(&SB_G(runtime));
     zend_hash_destroy(&SB_G(streams));
     zend_weakrefs_hash_destroy(&SB_G(cursors));
     if (SB_G(subject)) zend_string_release(SB_G(subject));
@@ -340,7 +373,7 @@ PHP_MINFO_FUNCTION(sevenbridge)
 }
 
 static const zend_module_dep sevenbridge_deps[] = {
-    ZEND_MOD_REQUIRED("mbstring")
+    ZEND_MOD_OPTIONAL("mbstring")
     ZEND_MOD_REQUIRED("pcre")
     ZEND_MOD_REQUIRED("date")
     ZEND_MOD_REQUIRED("random")
@@ -352,6 +385,18 @@ static const zend_module_dep sevenbridge_deps[] = {
     ZEND_MOD_OPTIONAL("zlib")
     ZEND_MOD_OPTIONAL("filter")
     ZEND_MOD_OPTIONAL("fileinfo")
+    ZEND_MOD_OPTIONAL("wddx")
+    ZEND_MOD_OPTIONAL("xmlrpc")
+    ZEND_MOD_OPTIONAL("pspell")
+    ZEND_MOD_OPTIONAL("oci8")
+    ZEND_MOD_OPTIONAL("recode")
+    ZEND_MOD_OPTIONAL("dom")
+    ZEND_MOD_OPTIONAL("PDO")
+    ZEND_MOD_OPTIONAL("curl")
+    ZEND_MOD_OPTIONAL("openssl")
+    ZEND_MOD_OPTIONAL("zip")
+    ZEND_MOD_OPTIONAL("pdo_firebird")
+    ZEND_MOD_OPTIONAL("interbase")
     ZEND_MOD_CONFLICTS("mcrypt")
     ZEND_MOD_END
 };

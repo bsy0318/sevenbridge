@@ -1,27 +1,27 @@
 <h1 align="center">
-  <img src="docs/sevenbridge.svg" width="100%" alt="SevenBridge — Selected PHP 7 APIs for modern PHP">
+  <img src="docs/sevenbridge.svg" width="100%" alt="SevenBridge — PHP 7 compatibility extension">
 </h1>
 
+<p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="README.ko.md">한국어</a></p>
+
 <p align="center">
-  <strong>English</strong> &nbsp;·&nbsp; <a href="README_KR.md">한국어</a>
+  <img src="docs/badges.svg" alt="Version 1.2.0 · PHP 8.5 and 8.6 · CMake 3.25 or later · Windows and Linux">
 </p>
 
 <p align="center">
-  <img src="docs/badges.svg" alt="Version 1.1.0 · Tested on PHP 8.5 and 8.6 · CMake 3.25+ · Windows and Linux">
-</p>
-
-<p align="center">
-  <a href="https://github.com/bsy0318/sevenbridge/releases">Downloads</a> &nbsp;·&nbsp;
-  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
-  <a href="#install">Install</a> &nbsp;·&nbsp;
-  <a href="#build">Build</a> &nbsp;·&nbsp;
-  <a href="#api-coverage">API coverage</a> &nbsp;·&nbsp;
+  <a href="https://github.com/bsy0318/sevenbridge/releases">Download</a> &nbsp;·&nbsp;
+  <a href="#installation">Installation</a> &nbsp;·&nbsp;
+  <a href="#supported-features">Supported features</a> &nbsp;·&nbsp;
+  <a href="#test-results">Test results</a> &nbsp;·&nbsp;
   <a href="#security">Security</a> &nbsp;·&nbsp;
-  <a href="#test-matrix">Test matrix</a> &nbsp;·&nbsp;
+  <a href="#building-from-source">Building from source</a> &nbsp;·&nbsp;
   <a href="#license">License</a>
 </p>
 
-**SevenBridge** is a native PHP extension that provides selected PHP 7.0–7.4 functions and methods on newer PHP versions. Once the extension is loaded, applications can continue to call `each()`, `mbereg()`, and `Legacy_Rijndael::blockSize()` without including a separate PHP bootstrap file.
+**SevenBridge** is an extension for PHP 8.5 and 8.6 that lets you call functions and methods from PHP 7.0–7.4 by their original names.
+
+Once you load the extension, code that uses `each()` runs unchanged.
+You don’t need to install a Composer package or include any extra PHP files.
 
 ```php
 $rows = ['Seoul' => 3, 'Busan' => 2];
@@ -31,102 +31,246 @@ while (list($city, $count) = each($rows)) {
 }
 ```
 
+This guide describes the behavior of **SevenBridge 1.2.0** as implemented in the source code.
+Earlier releases may support a different set of features.
 
-## Quick start
+## Installation
 
-Run the following commands from the repository root to build and test SevenBridge in a PHP 8.6 CLI container. Docker is required.
+### 1. Check your PHP environment
 
-```sh
-docker build -t sevenbridge:local .
-docker run --rm sevenbridge:local php --ri sevenbridge
-docker run --rm sevenbridge:local php -r 'var_dump(mbereg("ab", "cab", $matches), $matches);'
-```
-
-The last command prints `int(2)` and an array containing `"ab"`. When the third argument is supplied, `mbereg()` returns the byte length of the matched string on success. If the third argument is omitted, the function returns `1` on success.
-
-See [Build](#build) for instructions on creating an installation package. If a compatible extension binary is available, proceed to [Install](#install).
-
-## Install
-
-### 1. Identify the target PHP build
-
-Use the PHP executable associated with the application to check the PHP version, integer size, thread safety, extension directory, and configuration files. The CLI and web server may use different PHP installations and INI files.
+Run these commands to check the PHP CLI version, build settings, configuration files, and extension directory.
 
 ```sh
+php --ini
 php -r 'printf("%s-%d-%s\n", PHP_VERSION, PHP_INT_SIZE * 8, PHP_ZTS ? "ts" : "nts");'
 php -r 'echo ini_get("extension_dir"), PHP_EOL;'
-php --ini
 ```
 
-Select an extension binary that matches the target PHP version, CPU architecture, and thread safety configuration. **TS** denotes a thread-safe build; **NTS** denotes a non-thread-safe build. On Linux, also check compatibility with the target distribution and C library.
+The CLI and your web server may use different `php.ini` files.
+For a web application, check which file the server reads before you edit it.
 
-Download the matching ZIP from [GitHub Releases](https://github.com/bsy0318/sevenbridge/releases). It includes the module, a sample INI file, tests and license files. Linux packages are built on Debian Trixie with glibc.
+### 2. Download and enable the extension
 
-| Platform | PHP builds | File to copy into `extension_dir` |
+Choose a package from [GitHub Releases](https://github.com/bsy0318/sevenbridge/releases) that matches your operating system, PHP version, CPU architecture, and thread safety setting.
+**TS** stands for Thread Safe and **NTS** for Non-Thread Safe.
+
+1. Compare the checksum of the downloaded file with the corresponding entry in `SHA256SUMS`.
+2. If the checksums match, extract the archive and copy the module listed below to `extension_dir`. Keep the filename as shown.
+3. Add the line for your platform to `php.ini`. Skip this step if you’ve already enabled the extension in `conf.d`.
+
+| Platform | Module | `php.ini` entry |
 | --- | --- | --- |
-| Windows x64 | 8.5 and 8.6, TS and NTS | `php_sevenbridge.dll` |
-| Linux x86-64 | 8.5 and 8.6, TS and NTS | `sevenbridge.so` |
+| Windows x64 | `php_sevenbridge.dll` | `extension=php_sevenbridge.dll` |
+| Linux x86-64 | `sevenbridge.so` | `extension=sevenbridge.so` |
 
-Standalone DLL and SO downloads include the platform and PHP build in their filenames. Check the original download against `SHA256SUMS` before renaming it to the filename above. Use `Get-FileHash -Algorithm SHA256 <file>` on Windows or `sha256sum --check --ignore-missing SHA256SUMS` on Linux.
-
-### 2. Enable the extension
-
-SevenBridge requires the `mbstring`, `pcre`, `date`, and `random` modules. Load `mbstring` before SevenBridge. Disable PECL mcrypt and any other compatibility extensions that define the same functions. Check the application for functions declared under the same names without an existence check.
-
-Copy the supplied `conf.d/30-sevenbridge.ini` to the directory that PHP scans for additional INI files, or add the appropriate directive manually.
-
-**Windows** · `php.ini`
-
-```ini
-extension=php_sevenbridge.dll
-```
-
-**Linux** · `conf.d/30-sevenbridge.ini`
-
-```ini
-extension=sevenbridge.so
-```
+The Linux package was built on Debian Trixie with glibc.
+The ZIP archive includes the module, a sample `conf.d/30-sevenbridge.ini` file, tests, and license documents.
 
 ### 3. Verify the installation
 
-Restart the PHP processes that serve the application. Extract the installation package outside the public web root, then run the following commands from the extracted package directory or the source directory.
+Restart PHP-FPM or your web server if you use either.
+From the command line, check the extension details and run a small `mbereg()` test.
 
 ```sh
 php --ri sevenbridge
-php tests/run.php
+php -r 'var_dump(mbereg("ab", "cab", $matches), $matches);'
 ```
 
-Verify that `php --ri sevenbridge` reports `sevenbridge => enabled` and that all compatibility and extension checks pass.
+The second command should print `int(2)` followed by an array containing `"ab"`.
 
-## Build
+### Choose a PHP 7 version
 
-The [CMake workflows](https://cmake.org/cmake/help/v3.25/manual/cmake-presets.7.html#workflow-preset) configure the build environment, compile the extension, run four CTest suites, and create the distribution package. If any test fails, the workflow terminates without creating a package.
+When behavior varies across PHP 7 minor releases, SevenBridge follows **PHP 7.0** by default.
 
-### GitHub Actions
+To select a version, set `sevenbridge.php7_version` in `php.ini` to `7.0`, `7.1`, `7.2`, `7.3`, or `7.4`.
+For example, `sevenbridge.php7_version=7.4` lets you call `array_merge()` without arguments.
 
-Run [Release](https://github.com/bsy0318/sevenbridge/actions/workflows/release.yml) on `main` to test all eight builds without publishing. To publish, push a tag such as `v1.1.0` that matches `SEVENBRIDGE_VERSION` in `sevenbridge.h`. Once every build passes, the workflow creates the release or updates its assets. Publishing a release in the GitHub UI also triggers the workflow.
+PHP reads this setting at startup and applies it to the entire process.
 
-### PowerShell
+## Supported features
 
-```powershell
-.\build.ps1
-```
-
-| Command | Result |
+| Area | Supported APIs and behavior |
 | --- | --- |
-| `.\build.ps1 -Help` | Show available build options |
-| `.\build.ps1 -Preset windows` | Run the standard Windows workflow |
-| `.\build.ps1 -Docker` | Build Linux packages for PHP 8.5.13 and 8.6 CLI |
-| `.\build.ps1 -Docker -PhpImage php:8.6-cli` | Build one Linux package |
-| `.\build.ps1 -All` | Run native and Docker builds |
+| Arrays, files, and SPL | `each()`, `fgetss()`, `gzgetss()`, `string.strip_tags`, `SplFileObject::fgetss()` and the `fgetss()` method inherited by subclasses, iterator methods on `SplFixedArray` |
+| Strings and dates | `convert_cyr_string()`, `ezmlm_hash()`, `hebrevc()`, `money_format()`, `utf8_encode()`, `utf8_decode()`, `strftime()`, `gmstrftime()` |
+| Regular expressions | `ereg*`, `split()`, `spliti()`, `mbereg*`, `mbsplit()` |
+| Multibyte strings | `mb_strlen()`, `mb_substr()`, `mb_strpos()`, `mb_strrpos()`, `mb_substr_count()`, `mb_convert_encoding()`, `mb_check_encoding()`, `mb_internal_encoding()`, `mb_chr()`, `mb_ord()`, `mb_str_split()` |
+| Reflection and DOM | Static `export()` methods, `ReflectionType::isBuiltin()`, 11 legacy DOM classes and their inherited methods |
+| Callbacks and constructors | `create_function()` (limited support), `__autoload()`, constructors named after their class, and some static calls |
+| Arguments | Reversed arguments to `implode()`, integer literals as search needles in string functions, `mktime()` without arguments |
+| Filters and aliases | `FILTER_SANITIZE_MAGIC_QUOTES`, `filter_id('magic_quotes')`, `is_real()`, `restore_include_path()`, `get_magic_quotes_*()`, the ZIP alias `OPSYS_Z_CPM` |
+| Data conversion | WDDX packets, XML-RPC requests and server callbacks, `recode_string()`, `recode_file()` |
+| Mail and spell checking | MIME headers, modified UTF-7 for mailbox names, Base64, quoted-printable, PSpell personal dictionaries and suggestions |
+| Legacy encryption | `Legacy_Rijndael`, `mcrypt_encrypt()`, `mcrypt_decrypt()`, and the module functions<br>Rijndael-128, Rijndael-192, and Rijndael-256 in CBC and ECB modes |
 
-By default, the script uses the preset for the current operating system. On Windows, the script also recognizes the `win-ts` and `win-nts` workflows defined in `CMakeUserPresets.json`. Run `cmake --list-presets` to list the available configurations.
+SevenBridge uses PHP’s native mbstring functions when available.
+If you have iconv but no mbstring, you can still use the multibyte string functions listed above.
 
-### Windows with CMake
+Reflection and DOM methods that raised a warning and returned `null` in PHP 7 do the same in SevenBridge.
 
-Windows builds require **CMake 3.25 or later**, an x64 MSVC Developer PowerShell environment with NMake, and a PHP development package that matches the target PHP version and thread safety configuration.
+<details>
+<summary><strong>Extension requirements and limitations</strong></summary>
 
-Set `PHP_DIR` and `PHP_SDK_DIR` to the PHP installation and development package directories, respectively, before configuring the build for the first time.
+### Strings, regular expressions, and spell checking
+
+- The iconv implementation supports a limited set of encodings, including UTF-8, UTF-16BE/LE, EUC-KR, and CP949.
+  Install mbstring for other mbstring functions or more accurate encoding detection.
+- Without mbregex, SevenBridge uses PCRE2 to search UTF-8 strings.
+  Matches may differ from those returned by Oniguruma.
+- On Windows, `money_format()` supports a subset of the C locale’s formats.
+- Spell-check results and suggestions depend on the installed dictionaries and Enchant.
+
+### Extensions and drivers
+
+- SevenBridge uses DOM to decode XML.
+- Load GD, GMP, Fileinfo, EXIF, zlib, ZIP, or LDAP to use the corresponding extension’s legacy APIs.
+- LDAP sorting applies when you fetch results with `ldap_get_entries()` or iterate through entries in order, starting with the first.
+- OCI debug output shows only OCI8 function names and omits argument values.
+- With PDO Firebird, you can use a subset of the `ibase_*` functions to connect to a database, prepare and execute queries, fetch results, manage transactions, and handle errors.<br>
+  Each connection supports one active transaction at a time.
+  BLOB handling, event subscriptions, and service management are unsupported.
+- Remote IMAP connections, OCI8, and PDO_OCI each require the corresponding driver.
+  The package doesn’t include database clients or mail servers.
+
+The PHP migration guides list the extensions removed from [PHP 7.4](https://www.php.net/manual/en/migration74.removed-extensions.php) and [PHP 8.4](https://www.php.net/manual/en/migration84.removed-extensions.php).
+
+### How SevenBridge handles calls at compile time
+
+SevenBridge adjusts some direct calls at compile time to match PHP 7 behavior.
+It can’t process syntax that the PHP parser rejects.
+
+If a file contains a namespace declaration, a `use function` statement, or a group `use` declaration, SevenBridge adjusts only calls that explicitly name a global function, such as `\substr()`.
+
+In other files, SevenBridge can treat a method as static when all three conditions hold.
+
+- The class has no parent class and implements no interfaces.
+- The method is `public` and its body doesn’t use `$this`.
+- The static call appears in the file that declares the method.
+
+### Arguments and version-specific behavior
+
+You can call `parse_str()` or `mb_parse_str()` with a single argument only when the query string is a literal in the source code.
+In this form, neither function overwrites existing variables or reserved names.
+
+If the query string comes from a variable, pass a second variable to receive the result.
+
+| API | Behavior by PHP 7 compatibility setting |
+| --- | --- |
+| `Reflector` interface | 7.0–7.3 require a static `export()` method. A PHP 8 class that implements `Reflector` directly may fail to load if it omits this method.<br>In 7.4, the method is optional. |
+| `ArrayIterator` constructor | 7.0 and 7.1 accept an iterator class name as the third argument.<br>Passing that argument in 7.2–7.4 throws an exception. |
+| Failed `mbereg()` match | 7.0 leaves the existing capture array intact. Versions 7.1–7.4 clear it. |
+
+SevenBridge does not suppress [PHP 8.6 deprecation notices](https://www.php.net/manual/en/migration86.deprecated.php).
+
+</details>
+
+## Test results
+
+### Behavior compared with PHP 7
+
+The [parity test](tests/parity.php) runs 840 shared cases and compares the results with [recorded results for each PHP 7 version](tests/php7.json).
+
+For the direct comparison, we ran PHP 8.6.1 NTS on Linux with SevenBridge, native mbstring, PDO SQLite, cURL, and Fileinfo.
+We compared the results against all five PHP 7 minor releases, from 7.0 through 7.4.
+
+PHP 8.6.1 matched PHP 7 exactly in **3,906 of 4,247 cases**, including deprecation notices.
+In the remaining **341 cases**, only the deprecation notices (`E_DEPRECATED`) differed.
+
+Return values, types, output, other warnings, exceptions, and recorded state changes matched in every case.
+These results apply only to the inputs and environments tested.
+
+### API coverage by version
+
+The [API comparison report](docs/php70-to-86.json) compares the APIs present in each PHP 7 image with those in PHP 8.6.1 NTS on Linux.
+For each comparison, we loaded the required extensions on PHP 8.6.1, including FTP with TLS support, mbstring, and mbregex.
+
+Function counts cover only built-in functions. Public method counts include inherited methods.
+The constants column combines global and class constants.
+
+| PHP baseline | Functions | Public methods | Classes, interfaces, and traits | Constants | Missing names |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7.0.33 | 1,077 | 2,279 | 151 | 1,711 | 0 |
+| 7.1.33 | 1,086 | 2,309 | 154 | 1,725 | 0 |
+| 7.2.34 | 1,182 | 2,325 | 156 | 1,862 | 0 |
+| 7.3.33 | 1,190 | 2,346 | 158 | 1,966 | 0 |
+| 7.4.33 | 1,194 | 2,386 | 160 | 1,978 | 0 |
+
+All API names from the five PHP 7 images were present.
+The report tracks differences in argument metadata, declaring classes, and constant values separately from missing names.
+
+Compared with PHP 7.0.33, we found the following differences.
+
+- **91 functions and 67 methods** differed in the number of required arguments, the total number of arguments, or whether they accepted a variable number of arguments.
+- **66 methods** had a different declaring class.
+- **206 constants** had different values, including constants that identify the version or platform.
+  Of those, 134 were [token numbers assigned by the PHP parser](https://www.php.net/manual/en/tokens.php).
+
+### Argument and constant tests
+
+The [argument tests](tests/arguments.php) check return values and warning messages.
+In total, 68 tests passed on PHP 7.0.33 and 70 on PHP 8.6.1.
+The two additional tests on PHP 8.6.1 check that the extension leaves existing variables intact.
+
+The [constant tests](tests/constants.php) check token names, Reflection access controls and method attributes, iterator flags, file matching, and PDO fetch modes against the current PHP engine.
+
+### Local tests
+
+We ran the CMake tests on both TS and NTS builds of PHP 8.5.13 on Windows and PHP 8.5.14 and 8.6.1 on Linux.
+
+- On Linux, we ran the same [104 behavior checks](tests/surface.php) on PHP 7.0.33 and on PHP 8.6.1 with SevenBridge.
+- The [standalone tests](tests/standalone.php) verified the extension’s built-in functionality.
+- The [Firebird tests](tests/firebird.php) used a dedicated database to check query execution and transaction handling.
+
+### Release checks
+
+The release workflow saves comparison results in `php7-behavior-report`.
+It blocks publication if any parity test fails or if any API or test is missing.
+
+New differences in argument metadata, declaring classes, constant values, or warnings also block publication.
+
+With `--strict`, the [comparison tool](tools/compare.py) counts even known differences as failures.
+The current build reports `strict_match: false`.
+
+## Security
+
+### Function creation and serialization
+
+[`create_function()`](https://www.php.net/manual/en/function.create-function.php) never executes the supplied string as PHP code.
+The function body must contain a single return expression.
+That expression may use only simple parameters, literals, basic arithmetic, comparisons, and string concatenation.
+
+For a supported expression, `create_function()` returns a callable string.
+If the body contains a function call or another unsupported construct, it returns `false`.
+
+SevenBridge preserves the serialization restrictions on `PDO`, `PDOStatement`, `Generator`, and `CURLFile`.
+Restoring legacy constant names doesn’t re-enable obsolete OpenSSL padding or allow `assert` to execute strings as code.
+
+### XML processing
+
+The XML decoder rejects packets that contain a DTD or exceed 4 MiB.
+WDDX doesn’t instantiate arbitrary classes.
+XML-RPC handles only calls to registered methods and permitted introspection requests.
+
+### Legacy encryption
+
+CBC and ECB alone can’t detect tampering.
+Use authenticated encryption for new data.
+
+- Keys must be 16, 24, or 32 bytes long.
+- For CBC, the initialization vector must be the same length as the block size.
+- ECB encryption is disabled by default. To enable it, set `sevenbridge.allow_ecb_encrypt=1` in PHP’s startup configuration.
+
+## Building from source
+
+You’ll need CMake 3.25 or later and the development headers for your target PHP version.
+The build workflow compiles the extension, runs CTest, and writes the ZIP archive and SHA-256 checksums to `dist/`.
+
+<details>
+<summary><strong>Build commands for Windows, Linux, and Docker</strong></summary>
+
+### Windows
+
+Open an x64 MSVC Developer PowerShell session with NMake available.
 
 ```powershell
 $env:PHP_DIR = 'C:\php'
@@ -134,153 +278,42 @@ $env:PHP_SDK_DIR = 'C:\php-devel'
 cmake --workflow --preset windows
 ```
 
-### Linux with CMake
+[build.ps1](build.ps1) supports `-Help`, `-Docker`, and `-All`.
+To run the MSVC build script directly, use `.\build-windows.ps1 -PhpDir C:\php -DevelDir C:\php-devel`.
 
-Linux builds require **CMake 3.25 or later**, a C11 compiler, Make, and the PHP development headers.
+### Linux
 
-Ensure that the `php-config` executable in `PATH` corresponds to the target PHP installation.
+Install a C11 compiler and Make.
+Make sure the `php-config` on your `PATH` matches the target PHP version.
 
 ```sh
 cmake --workflow --preset linux
 ```
 
-<details>
-<summary><strong>Build individual targets or select a specific PHP installation</strong></summary>
+To build without CMake, run `phpize`, `./configure --enable-sevenbridge`, and `make -j2` in that order.
 
-```sh
-cmake --preset linux -DPHP_CONFIG_EXECUTABLE=/opt/php/bin/php-config
-cmake --build --preset linux --target check
-ctest --preset linux --verbose
-cpack --preset linux
-```
+### Docker
 
-On Windows, specify `-DPHP_EXECUTABLE=C:/php/php.exe` and `-DPHP_SDK_DIR=C:/php-devel` when configuring the `windows` preset. When changing the SDK in an existing build directory, use `--fresh` to reset the CMake configuration.
-
-</details>
-
-<details>
-<summary><strong>Build a Linux ZIP or a standalone shared object with Docker</strong></summary>
+The first command builds the package and saves it to `./dist`.
+The next two commands build the CLI image and display the extension details.
 
 ```sh
 docker build --target package --output type=local,dest=./dist .
-docker build --build-arg PHP_IMAGE=php:8.5.13 --target artifact --output type=local,dest=./dist/linux-8.5.13-64-nts .
-```
-
-The default base image is `php:8.6-cli`. If the base image does not include `mbstring`, the Docker build installs `mbstring` without mbregex to test the PCRE2 fallback implementation.
-
-</details>
-
-<details>
-<summary><strong>Use phpize or the standalone MSVC script</strong></summary>
-
-On Linux, use `phpize` and `php-config` from the target PHP installation.
-
-```sh
-phpize
-./configure --enable-sevenbridge
-make -j2
-php -d extension="$PWD/modules/sevenbridge.so" tests/run.php
-```
-
-On Windows, run the following command in an x64 MSVC Developer PowerShell environment.
-
-```powershell
-.\build-windows.ps1 -PhpDir C:\php -DevelDir C:\php-devel
+docker build -t sevenbridge:local .
+docker run --rm sevenbridge:local php --ri sevenbridge
 ```
 
 </details>
 
-### Package contents
+### Releases
 
-CMake generates a versioned ZIP archive and its SHA-256 checksum file (`.sha256`) in `dist/`. Each archive contains the extension binary for the target platform, the license and contact information, a sample INI file, and the test scripts.
+The [release workflow](.github/workflows/release.yml) produces eight builds across Windows and Linux.
+Before publishing, it compares the API on Linux PHP 8.6 NTS with the APIs in all five PHP 7 reference images and checks the package contents.
 
-```text
-SevenBridge-1.1.0-Linux-x86_64-php8.6.0-64-ts/
-├── LICENSE
-├── NOTICE
-├── sevenbridge.so
-├── conf.d/
-│   └── 30-sevenbridge.ini
-└── tests/
-    ├── compat.php
-    ├── disabled.php
-    ├── ecb.php
-    └── run.php
-```
-
-## API coverage
-
-SevenBridge does not override built-in PHP functions. If PHP provides `mb_ereg()`, the function retains the return type and deprecation warnings of the installed PHP version.
-
-The `mbereg()` alias follows the PHP 7 return-value convention for the length of a match.
-
-| Area | Supported calls |
-| --- | --- |
-| Array iteration | `each()` |
-| Standard library | `is_real()`, `restore_include_path()`, `hebrevc()`, `read_exif_data()` (requires the EXIF extension) |
-| Magic quotes | `get_magic_quotes_gpc()`, `get_magic_quotes_runtime()`, `set_magic_quotes_runtime()` (magic quotes remain disabled) |
-| Legacy regular expressions | `ereg()`, `eregi()`, `ereg_replace()`, `eregi_replace()`, `split()`, `spliti()` |
-| Multibyte aliases | `mbereg()`, `mberegi()`, `mbereg_replace()`, `mberegi_replace()`, `mbsplit()`, `mbregex_encoding()`, `mbereg_match()`, and seven `mbereg_search*` functions |
-| Missing mbregex functions | `mb_ereg*`, `mb_eregi*`, `mb_split()`, `mb_regex_encoding()`, `mb_regex_set_options()` |
-| Date and encoding fallbacks | `strftime()`, `gmstrftime()`, `utf8_encode()`, `utf8_decode()` |
-| Compatibility helpers | `safe_strftime()`, `safe_gmstrftime()`, `safe_mktime()`, `safe_gmmktime()`, `safe_utf8_encode()`, `safe_utf8_decode()`, `__legacy_*` |
-| Rijndael functions | `mcrypt_create_iv()`, `mcrypt_get_block_size()`, `mcrypt_get_iv_size()`, `mcrypt_get_key_size()`, `mcrypt_encrypt()`, `mcrypt_decrypt()` |
-| Static methods | `Legacy_Rijndael::blockSize()`, `Legacy_Rijndael::mcrypt_encrypt()`, `Legacy_Rijndael::mcrypt_decrypt()` |
-
-<details>
-<summary><strong>Behavior to check when migrating an application</strong></summary>
-
-- **Array and object iteration:** `each()` returns the current array key and value and advances the internal pointer. At the end of the array, the function returns `false`. If the return value is assigned directly to `list()`, `each()` returns `null` at the end of the array to prevent a PHP 8 warning. For objects, the function processes ordinary public properties only.
-
-- **Match results:** When a capture array is passed by reference, `mbereg()` and `mberegi()` return the byte length of the matched string, with a minimum return value of `1` on success. If no match is found, the functions clear the capture array, consistent with PHP 7.1–7.4. PHP 7.0 retained the existing array contents in this case.
-
-- **Regular expressions:** If PHP is built without [mbregex](https://www.php.net/manual/en/migration86.deprecated.php), SevenBridge provides a UTF-8 fallback based on PCRE2. The fallback supports the `i`, `m`, `s`, `x`, `p`, and `r` options. Test Oniguruma-specific syntax, capture groups, replacement rules, and POSIX longest-match behavior using application data.
-
-- **Date formatting and character encoding:** The date fallback supports common format specifiers and English month and weekday names. The encoding functions convert strings between ISO-8859-1 and UTF-8.
-
-- **PHP language compatibility:** SevenBridge does not resolve the incompatibilities described in the [PHP 8 migration guide](https://www.php.net/manual/en/migration80.incompatible.php), including curly-brace string offsets, old-style constructors, static calls to non-static methods, `count(null)`, and calls to `mktime()` without arguments. These cases require changes to the application code.
-
-</details>
-
-## Security
-
-> [!WARNING]
-> CBC and ECB modes do not provide ciphertext authentication. Verify the authenticity of externally supplied ciphertext before processing it. Use [authenticated encryption](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html) for new data.
-
-- **Keys and initialization vectors (IVs):** The [mcrypt compatibility functions](https://www.php.net/manual/en/function.mcrypt-encrypt.php) accept only keys of 16, 24, or 32 bytes. In CBC mode, the IV length must match the Rijndael block size (16, 24, or 32 bytes). If the previous implementation padded or truncated encryption keys, verify that SevenBridge can decrypt existing ciphertext before migration.
-
-- **ECB mode:** SevenBridge permits ECB decryption by default but disables ECB encryption. If encryption is required for data exchange with a legacy system in a controlled environment, set `sevenbridge.allow_ecb_encrypt=1` in the PHP startup configuration. The setting cannot be changed at runtime with `ini_set()`.
-
-- **Function execution and regular expressions:** SevenBridge does not provide `create_function()` or regular expression code evaluation. Function aliases do not invoke target functions disabled through `disable_functions` or user-defined functions declared under the same names. Do not use untrusted input directly as a regular expression pattern.
-
-## Test matrix
-
-| Role | PHP | Environment | Passed checks |
-| --- | --- | --- | --- |
-| PHP 7 reference | 7.0.33, 7.1.33, 7.2.34, 7.3.33, 7.4.33 | Linux or Windows | 52 per version |
-| GitHub Actions | 8.5.13 and 8.6.0 | Windows x64 and Linux x86-64, TS and NTS | 4 CTest suites for each of 8 builds |
-| Native extension | 8.5.13 | Windows x64 TS and NTS, Linux x86-64 NTS | 53 compatibility and load checks + 94 extension checks |
-| PCRE2 fallback | 8.6.0 | Linux x86-64 TS without mbregex | 53 compatibility and load checks + 110 extension checks |
-
-The build workflows also test disabled functions and the ECB encryption setting in separate PHP processes. To run these tests with SevenBridge loaded, execute the following commands.
-
-```sh
-php -d disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt tests/disabled.php
-php -d sevenbridge.allow_ecb_encrypt=1 tests/ecb.php
-```
-
-To verify the reference behavior on PHP 7, run `php tests/compat.php` with `mbstring` and mbregex enabled.
-
-Before deploying SevenBridge, verify function return values, error handling, character encoding, date formatting, and the ability to decrypt existing ciphertext in the target application.
+- A manual run on `main` builds and tests the packages without publishing them.
+- Pushing a release tag that matches the source version, such as `v1.2.0`, publishes the binaries, ZIP archives, and checksums.
 
 ## License
 
-SevenBridge is available for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE).
-
-**For commercial use**, email [webesnw@gmail.com](mailto:webesnw@gmail.com) to request a separate license.
-
----
-
-<div align="center">
-  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp; <a href="README_KR.md">한국어 문서</a>
-</div>
+[PolyForm Noncommercial 1.0.0](LICENSE) applies to noncommercial use.<br>
+For commercial use, contact [webesnw@gmail.com](mailto:webesnw@gmail.com).

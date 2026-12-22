@@ -5,6 +5,7 @@
 /include/
 /modules/
 /tools/upgrade/vendor/
+/sb_runtime.h
 /*.dep
 /*.la
 /*.lo

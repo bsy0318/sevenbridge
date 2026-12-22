@@ -9,7 +9,7 @@ set_error_handler(function ($level, $message) {
 });
 
 same(false, set_magic_quotes_runtime(true), 'magic quotes disabled');
-same(false, function_exists('create_function'), 'no dynamic code execution');
+same(false, create_function('', 'return phpinfo();'), 'no dynamic code execution');
 $object = new class {
     private $private = 'hidden';
     protected $protected = 2;
@@ -19,7 +19,7 @@ same('visible', each($object)['key'], 'public properties');
 same(false, each($object), 'no private properties');
 $regs = ['old'];
 same(false, mbereg('z', 'a', $regs), 'no match');
-same([], $regs, 'PHP 7.4 registers on miss');
+same(ini_get('sevenbridge.php7_version') === '7.0' ? ['old'] : [], $regs, 'registers on miss');
 same(1, mbereg('^', 'a', $regs), 'empty match');
 same([false], $regs, 'empty capture');
 same(3, call_user_func_array('mbereg', ['abc', 'abc', &$regs]), 'dynamic call');

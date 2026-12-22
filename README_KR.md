@@ -1,140 +1,278 @@
 <h1 align="center">
-  <img src="docs/sevenbridge.svg" width="100%" alt="SevenBridge — 최신 PHP용 PHP 7 호환 확장">
+  <img src="docs/sevenbridge.svg" width="100%" alt="SevenBridge — PHP 7 호환 확장 모듈">
 </h1>
 
+<p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <strong>한국어</strong></p>
+
 <p align="center">
-  <a href="README.md">English</a> &nbsp;·&nbsp; <strong>한국어</strong>
+  <img src="docs/badges.svg" alt="버전 1.2.0 · PHP 8.5 및 8.6 · CMake 3.25 이상 · Windows 및 Linux">
 </p>
-<p align="center">
-  <img src="docs/badges.svg" alt="버전 1.1.0 · PHP 8.5 및 8.6 검증 · CMake 3.25 이상 · Windows 및 Linux">
-</p>
+
 <p align="center">
   <a href="https://github.com/bsy0318/sevenbridge/releases">다운로드</a> &nbsp;·&nbsp;
-  <a href="#빠른-시작">빠른 시작</a> &nbsp;·&nbsp;
   <a href="#설치">설치</a> &nbsp;·&nbsp;
+  <a href="#지원-범위">지원 범위</a> &nbsp;·&nbsp;
+  <a href="#검증-결과">검증 결과</a> &nbsp;·&nbsp;
+  <a href="#보안">보안</a> &nbsp;·&nbsp;
   <a href="#소스-빌드">소스 빌드</a> &nbsp;·&nbsp;
-  <a href="#지원-함수-및-메서드">지원 함수 및 메서드</a> &nbsp;·&nbsp;
-  <a href="#호환성-및-보안-유의사항">호환성 및 보안</a> &nbsp;·&nbsp;
-  <a href="#검증-환경">검증 환경</a> &nbsp;·&nbsp;
   <a href="#라이선스">라이선스</a>
 </p>
 
-**SevenBridge**는 PHP 7.0~7.4에서 사용하던 일부 함수와 메서드를 최신 PHP 환경에서도 기존 이름으로 호출할 수 있도록 구현한 C 언어 기반 PHP 확장 모듈입니다.
+**SevenBridge**는 PHP 8.5와 8.6용 확장 모듈입니다.
+이 모듈을 로드하면 PHP 7.0~7.4에서 쓰던 함수와 메서드를 원래 이름으로 호출할 수 있습니다.
 
-`sevenbridge` 모듈을 로드하면 별도의 PHP 파일을 포함하지 않아도 `each()`, `mbereg()`, `Legacy_Rijndael::blockSize()` 등을 사용할 수 있습니다.
+Composer 패키지를 설치하거나 별도의 PHP 파일을 불러올 필요가 없습니다.
+아래처럼 `each()`를 쓰는 코드도 수정 없이 실행할 수 있습니다.
 
 ```php
-$rows = ['서울' => 3, '부산' => 2];
+$rows = ['Seoul' => 3, 'Busan' => 2];
 
 while (list($city, $count) = each($rows)) {
     printf("%s → %d\n", $city, $count);
 }
 ```
 
-## 빠른 시작
-
-Docker가 설치된 환경에서는 프로젝트 루트 디렉터리에서 다음 명령을 실행합니다.  
-로컬 PHP 설정을 변경하지 않고도 PHP 8.6 CLI 환경에서 SevenBridge의 동작을 확인할 수 있습니다.
-
-```sh
-docker build -t sevenbridge:local .
-docker run --rm sevenbridge:local php --ri sevenbridge
-docker run --rm sevenbridge:local php -r 'var_dump(mbereg("서울", "서울역", $matches), $matches);'
-```
-
-마지막 명령을 실행하면 `int(6)`과 `"서울"`을 포함한 배열이 출력됩니다.
-
-`mbereg()`는 세 번째 인자를 지정하고 패턴이 일치하는 경우 일치한 문자열의 바이트 수를 반환합니다. UTF-8로 인코딩한 `"서울"`은 6바이트입니다.
-
-세 번째 인자를 생략한 경우에는 패턴이 일치하면 `1`을 반환합니다.
-
-배포 패키지(ZIP)를 생성하려면 [소스 빌드](#소스-빌드) 항목을 참조합니다. 확장 파일을 이미 확보한 경우에는 다음 설치 절차를 진행합니다.
+이 문서는 **SevenBridge 1.2.0 소스 코드**를 기준으로 작성했습니다.
+이전 버전에서는 지원 범위가 다를 수 있습니다.
 
 ## 설치
 
-### 1. PHP 환경 확인
+### 1. PHP 실행 환경 확인
 
-서비스에서 사용하는 PHP 실행 파일을 기준으로 버전, 아키텍처(32비트 또는 64비트), 스레드 안전성 설정, 확장 디렉터리 및 설정 파일의 경로를 확인합니다.  
-웹 서버와 CLI는 서로 다른 PHP 설치 경로 및 설정 파일을 사용할 수 있습니다.
+다음 명령으로 CLI에서 사용하는 PHP 버전과 빌드 정보, 설정 파일 경로, 확장 모듈 디렉터리를 확인합니다.
 
 ```sh
+php --ini
 php -r 'printf("%s-%d-%s\n", PHP_VERSION, PHP_INT_SIZE * 8, PHP_ZTS ? "ts" : "nts");'
 php -r 'echo ini_get("extension_dir"), PHP_EOL;'
-php --ini
 ```
 
-### 2. 확장 파일 복사
+웹 서버와 CLI가 서로 다른 `php.ini`를 쓰기도 합니다.
+웹 애플리케이션에 모듈을 설치할 때는 웹 서버가 어떤 설정 파일을 읽는지 따로 확인하세요.
 
-[GitHub Releases](https://github.com/bsy0318/sevenbridge/releases)에서 첫 번째 명령의 출력값과 일치하는 ZIP을 받습니다. ZIP에는 확장 모듈, INI 설정 예시, 테스트 스크립트, 라이선스 문서가 들어 있습니다. **TS**는 스레드 안전성을 활성화한 빌드이고 **NTS**는 비활성화한 빌드입니다. Linux 패키지는 Debian Trixie의 glibc 환경에서 빌드합니다.
+### 2. 패키지 다운로드 및 모듈 등록
 
-| 운영체제 | PHP 빌드 | `extension_dir`에 복사할 파일 |
+[GitHub Releases](https://github.com/bsy0318/sevenbridge/releases)에서 운영체제, PHP 버전, CPU 아키텍처, 스레드 설정에 맞는 패키지를 내려받습니다.
+**TS**는 Thread Safe 빌드, **NTS**는 Non-Thread Safe 빌드를 뜻합니다.
+
+1. 내려받은 파일의 체크섬을 `SHA256SUMS`에 적힌 값과 대조합니다.
+2. 값이 일치하면 압축을 풀고 아래 표에 나온 모듈 파일을 이름 그대로 `extension_dir`에 복사합니다.
+3. 운영체제에 맞는 설정을 `php.ini`에 추가합니다. `conf.d`에서 모듈을 등록했다면 이 단계는 건너뜁니다.
+
+| 운영체제 | 모듈 파일 | `php.ini` 설정 |
 | --- | --- | --- |
-| Windows x64 | 8.5 및 8.6, TS·NTS | `php_sevenbridge.dll` |
-| Linux x86-64 | 8.5 및 8.6, TS·NTS | `sevenbridge.so` |
+| Windows x64 | `php_sevenbridge.dll` | `extension=php_sevenbridge.dll` |
+| Linux x86-64 | `sevenbridge.so` | `extension=sevenbridge.so` |
 
-DLL이나 SO만 받을 수도 있습니다. 파일명에 운영체제와 PHP 빌드 정보가 포함되어 있으므로 `SHA256SUMS`로 검증한 뒤 위 표의 파일명으로 변경해 복사합니다. Windows에서는 `Get-FileHash -Algorithm SHA256 <파일명>`으로 해시를 비교하고, Linux에서는 `sha256sum --check --ignore-missing SHA256SUMS`로 검증합니다.
+Linux용 패키지는 glibc를 사용하는 Debian Trixie에서 빌드했습니다.
+ZIP 파일에는 모듈과 `conf.d/30-sevenbridge.ini` 예시 파일, 테스트, 라이선스 문서가 들어 있습니다.
 
-### 3. PHP 설정
+### 3. 설치 확인
 
-SevenBridge는 `pcre`, `date`, `random` 모듈을 필요로 하며, `mbstring`을 먼저 로드한 후 SevenBridge를 로드해야 합니다. 동일한 함수를 정의하는 다른 호환 확장 또는 PECL mcrypt를 함께 로드하면 함수 정의가 충돌합니다.
-
-애플리케이션에서 SevenBridge가 제공하는 함수와 동일한 이름의 함수를 별도 조건 없이 선언하고 있는지도 확인해야 합니다.
-
-패키지에 포함된 `conf.d/30-sevenbridge.ini`를 PHP의 추가 설정 파일 디렉터리에 복사하거나 다음과 같이 설정 파일을 직접 수정합니다. 이미 로드된 모듈은 중복으로 등록하지 않습니다.
-
-**Windows** · `php.ini`
-
-```ini
-extension=mbstring
-extension=php_sevenbridge.dll
-```
-
-**Linux** · `conf.d/30-sevenbridge.ini`
-
-```ini
-extension=sevenbridge.so
-```
-
-### 4. 설치 및 동작 확인
-
-설정을 반영하기 위해 서비스에서 사용하는 PHP 프로세스를 재시작합니다.  
-배포 패키지는 웹을 통해 접근할 수 없는 디렉터리에 압축을 해제합니다.  
-다음 명령은 압축을 해제한 디렉터리 또는 소스 디렉터리에서 실행합니다.
+PHP-FPM이나 웹 서버를 사용한다면 해당 프로세스를 다시 시작합니다.
+CLI에서는 다음 명령으로 모듈 정보와 `mbereg()`의 실행 결과를 확인합니다.
 
 ```sh
 php --ri sevenbridge
-php tests/run.php
+php -r 'var_dump(mbereg("ab", "cab", $matches), $matches);'
 ```
 
-첫 번째 명령의 출력에 `sevenbridge => enabled`가 표시되는지 확인합니다. 두 번째 명령으로 호환성 검사와 확장 동작 검사를 실행하여 모든 항목의 통과 여부를 확인합니다.
+두 번째 명령의 출력에서 반환값 `int(2)`와 `"ab"`를 담은 배열을 확인할 수 있습니다.
+
+### PHP 7 버전 선택
+
+함수나 메서드가 PHP 7의 세부 버전마다 다르게 동작한다면 SevenBridge는 기본적으로 **PHP 7.0**을 기준으로 삼습니다.
+
+버전을 직접 선택하려면 `php.ini`에서 `sevenbridge.php7_version`을 `7.0`, `7.1`, `7.2`, `7.3`, `7.4` 중 하나로 지정합니다.
+
+예를 들어 `sevenbridge.php7_version=7.4`로 설정하면 `array_merge()`를 인자 없이 호출할 수 있습니다.
+이 설정은 PHP가 시작될 때 해당 프로세스 전체에 적용됩니다.
+
+## 지원 범위
+
+| 분야 | 지원하는 기능 |
+| --- | --- |
+| 배열, 파일, SPL | `each()`, `fgetss()`, `gzgetss()`, `string.strip_tags`, `SplFileObject::fgetss()`와 하위 클래스가 상속받은 `fgetss()`, `SplFixedArray`의 반복자 메서드 |
+| 문자열, 날짜 | `convert_cyr_string()`, `ezmlm_hash()`, `hebrevc()`, `money_format()`, `utf8_encode()`, `utf8_decode()`, `strftime()`, `gmstrftime()` |
+| 정규식 | `ereg*`, `split()`, `spliti()`, `mbereg*`, `mbsplit()` |
+| 멀티바이트 문자열 | `mb_strlen()`, `mb_substr()`, `mb_strpos()`, `mb_strrpos()`, `mb_substr_count()`, `mb_convert_encoding()`, `mb_check_encoding()`, `mb_internal_encoding()`, `mb_chr()`, `mb_ord()`, `mb_str_split()` |
+| Reflection, DOM | 정적 `export()` 메서드, `ReflectionType::isBuiltin()`, 구형 DOM 클래스 11개와 이들이 상속받은 메서드 |
+| 콜백, 생성자 | `create_function()`의 일부 기능, `__autoload()`, 클래스와 이름이 같은 생성자, 일부 정적 호출 |
+| 인자 처리 | 인자 순서를 바꾼 `implode()` 호출, 정수 리터럴을 검색값으로 쓰는 문자열 검색, 인자 없는 `mktime()` 호출 |
+| 필터, 별칭 | `FILTER_SANITIZE_MAGIC_QUOTES`, `filter_id('magic_quotes')`, `is_real()`, `restore_include_path()`, `get_magic_quotes_*()`, ZIP의 `OPSYS_Z_CPM` 별칭 |
+| 데이터 변환 | WDDX 패킷, XML-RPC 요청과 서버 콜백, `recode_string()`, `recode_file()` |
+| 메일, 맞춤법 검사 | MIME 헤더, 메일함 이름에 쓰는 변형 UTF-7, Base64, quoted-printable, PSpell 개인 사전과 단어 추천 |
+| 기존 암호문 처리 | `Legacy_Rijndael`, `mcrypt_encrypt()`, `mcrypt_decrypt()`, 모듈 함수<br>지원 방식은 Rijndael-128, Rijndael-192, Rijndael-256의 CBC와 ECB 모드입니다. |
+
+PHP에 mbstring 확장이 있으면 SevenBridge는 해당 확장의 함수를 그대로 사용합니다.
+mbstring 없이 iconv만 있어도 표에 나열한 멀티바이트 문자열 함수를 쓸 수 있습니다.
+
+PHP 7에서 경고를 내고 `null`을 반환하던 Reflection 및 DOM 관련 메서드는 SevenBridge에서도 같은 방식으로 동작합니다.
+
+<details>
+<summary><strong>기능별로 필요한 확장과 제약 사항</strong></summary>
+
+### 문자열, 정규식, 맞춤법 검사
+
+- iconv로 처리할 수 있는 인코딩은 UTF-8, UTF-16BE/LE, EUC-KR, CP949 등 일부에 한정됩니다.
+  표에 없는 mbstring 함수를 쓰거나 인코딩을 더 정밀하게 자동 감지하려면 mbstring 확장이 필요합니다.
+- mbregex가 없으면 SevenBridge는 PCRE2로 UTF-8 문자열을 검색합니다.
+  이때 검색 결과가 Oniguruma의 결과와 다를 수 있습니다.
+- Windows에서 `money_format()`은 C 로캘의 일부 형식만 지원합니다.
+- 맞춤법 검사 결과와 추천 단어는 설치된 사전이나 Enchant에 따라 달라집니다.
+
+### 확장 모듈과 드라이버
+
+- SevenBridge는 XML을 디코딩할 때 DOM을 사용합니다.
+- GD, GMP, Fileinfo, EXIF, zlib, ZIP, LDAP 확장을 로드하면 각 확장의 구형 API를 쓸 수 있습니다.
+- LDAP 검색 결과를 `ldap_get_entries()`로 가져오거나 첫 항목부터 차례로 읽을 때는 정렬 순서가 반영됩니다.
+- OCI 디버그 기능은 인자 값을 제외하고 OCI8 함수 이름만 출력합니다.
+- PDO Firebird를 설치하면 일부 `ibase_*` 함수로 데이터베이스에 연결해 쿼리를 준비하고 실행할 수 있습니다.
+  결과 조회, 트랜잭션 관리, 오류 처리도 지원합니다.<br>
+  한 연결에서는 트랜잭션을 한 번에 하나만 처리할 수 있습니다.
+  BLOB 처리, 이벤트 구독, 서비스 관리는 지원하지 않습니다.
+- 원격 IMAP 서버에 접속하거나 OCI8, PDO_OCI를 사용하려면 해당 드라이버가 필요합니다.
+  패키지에는 데이터베이스 클라이언트와 메일 서버가 들어 있지 않습니다.
+
+PHP 배포판에서 어떤 확장이 빠졌는지는 PHP 공식 문서의 [7.4](https://www.php.net/manual/en/migration74.removed-extensions.php)와 [8.4](https://www.php.net/manual/en/migration84.removed-extensions.php) 항목에서 확인할 수 있습니다.
+
+### 컴파일 단계에서 처리하는 호출
+
+SevenBridge는 컴파일할 때 일부 직접 호출을 PHP 7의 동작에 맞게 보정합니다.
+PHP 파서가 허용하지 않는 문법은 보정할 수 없습니다.
+
+네임스페이스나 `use function`, 그룹 `use` 선언이 있는 파일에서는 `\substr()`처럼 전역 함수를 명시한 호출만 보정합니다.
+
+그 밖의 파일에서는 다음 조건을 모두 충족하는 메서드를 정적 메서드로 처리할 수 있습니다.
+
+- 해당 클래스가 다른 클래스를 상속받지 않으며 인터페이스도 구현하지 않습니다.
+- 메서드의 접근 범위가 `public`이고 본문에서 `$this`를 쓰지 않습니다.
+- 메서드를 선언한 파일 안에서 해당 메서드를 정적으로 호출합니다.
+
+### 함수 인자와 버전별 동작
+
+`parse_str()`이나 `mb_parse_str()`을 인자 하나로 호출하려면 쿼리 문자열을 소스 코드에 직접 써야 합니다.
+이때 두 함수는 기존 변수나 예약된 이름을 덮어쓰지 않습니다.
+
+쿼리 문자열을 변수로 전달할 때는 결과를 담을 변수를 두 번째 인자로 지정해야 합니다.
+
+| 항목 | PHP 7 호환 버전에 따른 동작 |
+| --- | --- |
+| `Reflector` 인터페이스 | 7.0~7.3에서는 정적 `export()` 메서드가 필수입니다. 이 메서드 없이 `Reflector`를 직접 구현한 PHP 8 클래스는 로드되지 않을 수 있습니다.<br>7.4에서는 이 메서드를 생략할 수 있습니다. |
+| `ArrayIterator` 생성자 | 7.0과 7.1에서는 세 번째 인자로 반복자 클래스 이름을 넘길 수 있습니다.<br>7.2~7.4에서 같은 인자를 넘기면 예외가 발생합니다. |
+| `mbereg()` 검색 실패 | 7.0에서는 기존 캡처 배열을 그대로 두고, 7.1~7.4에서는 배열을 비웁니다. |
+
+[PHP 8.6의 사용 중단 경고](https://www.php.net/manual/en/migration86.deprecated.php)는 그대로 표시됩니다.
+
+</details>
+
+## 검증 결과
+
+### PHP 7과의 동작 비교
+
+[동작 테스트](tests/parity.php)는 공통 사례 840건을 실행한 뒤 그 결과를 [PHP 7에서 버전별로 기록한 결과](tests/php7.json)와 대조합니다.
+
+Linux용 PHP 8.6.1 NTS에 SevenBridge와 PHP의 네이티브 mbstring 확장, PDO SQLite, cURL, Fileinfo를 로드했습니다.
+이 환경에서 얻은 결과를 PHP 7.0부터 7.4까지 다섯 버전의 실행 결과와 직접 비교했습니다.
+
+**총 4,247건 중 3,906건**에서 PHP 8.6.1과 PHP 7의 실행 결과가 사용 중단 경고까지 일치했습니다.
+나머지 **341건**에서는 사용 중단 경고(`E_DEPRECATED`)만 달랐습니다.
+
+모든 사례에서 두 환경의 반환값, 자료형, 출력, 그 밖의 경고와 예외가 일치했습니다.
+각 테스트가 기록한 상태 변화도 같았습니다.
+이 결과는 테스트에 사용한 입력과 실행 환경에 한정됩니다.
+
+### 버전별 API 비교
+
+[버전별 비교 보고서](docs/php70-to-86.json)는 각 PHP 7 이미지에 포함된 API를 Linux용 PHP 8.6.1 NTS의 API와 비교한 결과입니다.
+PHP 8.6.1에는 TLS를 지원하는 FTP 확장과 mbstring, mbregex 등 비교에 필요한 확장을 로드했습니다.
+
+함수는 내장 함수만 세었고, 공개 메서드는 상속받은 메서드까지 포함했습니다.
+상수 항목에는 전역 상수와 클래스 상수의 합계를 적었습니다.
+
+| 기준 PHP | 함수 | 공개 메서드 | 클래스·인터페이스·트레이트 | 상수 | 누락된 이름 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7.0.33 | 1,077 | 2,279 | 151 | 1,711 | 0 |
+| 7.1.33 | 1,086 | 2,309 | 154 | 1,725 | 0 |
+| 7.2.34 | 1,182 | 2,325 | 156 | 1,862 | 0 |
+| 7.3.33 | 1,190 | 2,346 | 158 | 1,966 | 0 |
+| 7.4.33 | 1,194 | 2,386 | 160 | 1,978 | 0 |
+
+다섯 버전 모두 누락된 API 이름은 없었습니다.
+보고서는 이름이 같아도 인자 정보나 메서드를 선언한 클래스, 상수 값이 다른 경우를 따로 집계합니다.
+
+PHP 7.0.33과 비교한 결과는 다음과 같습니다.
+
+- 함수 91개와 메서드 67개는 필수 인자 수, 전체 인자 수, 가변 인자 허용 여부 중 적어도 한 항목이 달랐습니다.
+- 메서드 66개는 선언된 클래스가 달랐습니다.
+- 버전과 플랫폼 정보를 나타내는 상수를 포함해 상수 206개의 값이 달랐습니다.
+  이 중 134개는 [PHP 파서가 부여하는 토큰 번호](https://www.php.net/manual/en/tokens.php)입니다.
+
+### 인자와 상수 검사
+
+[인자 테스트](tests/arguments.php)에서는 반환값과 경고 문구를 확인했습니다.
+PHP 7.0.33에서는 68건, PHP 8.6.1에서는 70건이 통과했습니다.
+이 중 PHP 8.6.1에서만 실행한 2건은 기존 변수의 값을 덮어쓰지 않는지 확인하는 검사입니다.
+
+[상수 테스트](tests/constants.php)는 현재 PHP 엔진에서 토큰 이름, Reflection의 접근 제어와 메서드 속성, 반복자 플래그, 파일 검색, PDO 조회 모드가 예상대로 동작하는지 확인합니다.
+
+### 로컬 테스트
+
+Windows용 PHP 8.5.13과 Linux용 PHP 8.5.14, 8.6.1에서 각각 TS 빌드와 NTS 빌드로 CMake 테스트를 실행했습니다.
+
+- Linux용 PHP 7.0.33과 SevenBridge를 로드한 PHP 8.6.1에서 [동작 검사 104개](tests/surface.php)를 각각 실행했습니다.
+- [모듈 단독 테스트](tests/standalone.php)로 SevenBridge의 내장 기능을 검증했습니다.
+- [Firebird 테스트](tests/firebird.php)에서는 별도로 마련한 데이터베이스로 쿼리 실행과 트랜잭션 처리를 확인했습니다.
+
+### 배포 중단 조건
+
+릴리스 워크플로는 비교 결과를 `php7-behavior-report`에 저장합니다.
+동작 테스트에 실패하거나 API 또는 테스트가 하나라도 빠지면 배포를 중단합니다.
+
+인자 정보, 메서드를 선언한 클래스, 상수 값에서 새로운 차이가 발견되거나 이전까지 일치하던 경고가 달라져도 같은 기준을 적용합니다.
+
+[비교 도구](tools/compare.py)에 `--strict` 옵션을 지정하면 이미 알려진 차이도 실패로 처리합니다.
+현재 빌드에서 이 옵션을 적용한 결과는 `strict_match: false`입니다.
+
+## 보안
+
+### 함수 생성과 직렬화
+
+[`create_function()`](https://www.php.net/manual/en/function.create-function.php)은 전달받은 문자열을 PHP 코드로 실행하지 않습니다.
+함수 본문에는 반환식 하나만 쓸 수 있으며, 이 식에는 단순한 매개변수와 리터럴, 사칙 연산, 비교, 문자열 연결만 허용됩니다.
+
+이 조건을 충족하면 `create_function()`은 함수 호출에 쓸 수 있는 문자열을 반환합니다.
+본문에 함수 호출 등 지원하지 않는 구문이 있으면 `false`를 반환합니다.
+
+SevenBridge는 `PDO`, `PDOStatement`, `Generator`, `CURLFile`의 직렬화 제한을 유지합니다.
+이전 상수 이름을 복원해도 폐기된 OpenSSL 패딩을 사용하거나 `assert`에 전달한 문자열을 코드로 실행할 수는 없습니다.
+
+### XML 처리
+
+XML 디코더는 DTD가 들어 있거나 크기가 4 MiB를 넘는 패킷을 거부합니다.
+WDDX는 임의의 클래스를 생성하지 않습니다.
+XML-RPC는 등록된 메서드 호출과 허용된 정보 조회 요청만 처리합니다.
+
+### 기존 암호문 처리
+
+CBC와 ECB만으로는 데이터의 위변조 여부를 확인할 수 없습니다.
+새 데이터에는 인증된 암호화 방식을 사용하세요.
+
+- 기존 키의 길이는 16바이트, 24바이트, 32바이트 중 하나여야 합니다.
+- CBC에서는 초기화 벡터의 길이가 블록 크기와 같아야 합니다.
+- ECB 암호화는 기본적으로 꺼져 있습니다. PHP 시작 설정에 `sevenbridge.allow_ecb_encrypt=1`을 지정해야만 사용할 수 있습니다.
 
 ## 소스 빌드
 
-[CMake 프리셋](https://cmake.org/cmake/help/v3.25/manual/cmake-presets.7.html#workflow-preset)을 사용하여 빌드 환경 구성, 확장 모듈 빌드, CTest 검사 4종 및 ZIP 패키지 생성까지 일괄 수행할 수 있습니다. 검사에 실패하면 패키지를 생성하지 않고 작업을 중단합니다.
+빌드하려면 CMake 3.25 이상과 대상 PHP 버전에 맞는 개발 헤더가 필요합니다.
+빌드 워크플로는 모듈을 컴파일하고 CTest를 실행한 뒤 `dist/`에 ZIP 파일과 SHA-256 체크섬을 저장합니다.
 
-### GitHub Actions
+<details>
+<summary><strong>Windows, Linux, Docker 빌드 명령</strong></summary>
 
-[Release 워크플로](https://github.com/bsy0318/sevenbridge/actions/workflows/release.yml)를 `main`에서 수동 실행하면 릴리즈를 게시하지 않고 8개 조합을 검증합니다. 배포하려면 `sevenbridge.h`의 `SEVENBRIDGE_VERSION`과 일치하는 태그를 `v1.1.0` 형식으로 푸시합니다. 모든 빌드와 테스트가 통과하면 릴리즈를 만들거나 기존 릴리즈의 첨부 파일을 갱신합니다. GitHub 화면에서 직접 릴리즈를 게시해도 워크플로가 실행됩니다.
+### Windows
 
-### PowerShell
-
-```powershell
-.\build.ps1
-```
-
-| 명령어 | 실행 내용 |
-| --- | --- |
-| `.\build.ps1 -Help` | 빌드 옵션 확인 |
-| `.\build.ps1 -Preset windows` | 기본 Windows 프리셋으로 빌드 |
-| `.\build.ps1 -Docker` | Docker로 Linux용 PHP 8.5.13 및 8.6 CLI 패키지 생성 |
-| `.\build.ps1 -Docker -PhpImage php:8.6-cli` | 지정한 PHP 이미지로 패키지 하나만 생성 |
-| `.\build.ps1 -All` | 현재 운영체제와 Docker 환경에서 모두 빌드 |
-
-프리셋을 지정하지 않으면 빌드 스크립트가 현재 운영체제에 해당하는 기본 프리셋을 사용합니다. Windows에서는 `CMakeUserPresets.json`에 등록된 `win-ts` 및 `win-nts` 워크플로를 우선 실행합니다. 사용 가능한 프리셋은 `cmake --list-presets` 명령으로 조회할 수 있습니다.
-
-### Windows에서 CMake 사용
-
-**CMake 3.25 이상**, NMake를 사용할 수 있는 x64 MSVC 개발자 PowerShell 환경, 빌드 대상 PHP와 버전 및 스레드 안전성 설정이 일치하는 x64 PHP 개발 패키지가 필요합니다. 최초 빌드 시 `PHP_DIR`과 `PHP_SDK_DIR`에 각각 PHP 및 PHP 개발 패키지의 설치 경로를 지정합니다.
+NMake가 설치된 환경에서 x64 MSVC 개발자 PowerShell을 열고 다음 명령을 실행합니다.
 
 ```powershell
 $env:PHP_DIR = 'C:\php'
@@ -142,184 +280,41 @@ $env:PHP_SDK_DIR = 'C:\php-devel'
 cmake --workflow --preset windows
 ```
 
-### Linux에서 CMake 사용
+[build.ps1](build.ps1)은 `-Help`, `-Docker`, `-All` 옵션을 지원합니다.
+MSVC 전용 스크립트만 사용하려면 `.\build-windows.ps1 -PhpDir C:\php -DevelDir C:\php-devel`을 실행합니다.
 
-**CMake 3.25 이상**, C11을 지원하는 컴파일러, Make 및 PHP 개발 헤더가 필요합니다. 빌드에 앞서 `PATH`에 등록된 `php-config`가 빌드 대상 PHP와 일치하는지 확인합니다.
+### Linux
+
+C11 컴파일러와 Make를 설치하고 대상 PHP 버전에 맞는 `php-config`를 `PATH`에 등록합니다.
 
 ```sh
 cmake --workflow --preset linux
 ```
 
-<details>
-<summary><strong>PHP 설치 경로 지정 및 단계별 빌드</strong></summary>
+CMake를 쓰지 않고 직접 빌드하려면 `phpize`, `./configure --enable-sevenbridge`, `make -j2`를 차례로 실행합니다.
 
-```sh
-cmake --preset linux -DPHP_CONFIG_EXECUTABLE=/opt/php/bin/php-config
-cmake --build --preset linux --target check
-ctest --preset linux --verbose
-cpack --preset linux
-```
+### Docker
 
-Windows에서 `windows` 프리셋을 구성할 때는 `-DPHP_EXECUTABLE=C:/php/php.exe`와 `-DPHP_SDK_DIR=C:/php-devel` 옵션으로 PHP 실행 파일 및 개발 패키지의 경로를 지정할 수 있습니다. 동일한 빌드 디렉터리에서 SDK를 변경하는 경우 `--fresh` 옵션으로 기존 설정을 초기화합니다.
-
-</details>
-
-<details>
-<summary><strong>Docker를 이용한 Linux용 ZIP 패키지 및 공유 라이브러리 생성</strong></summary>
+첫 번째 명령은 패키지를 빌드해 `./dist`에 저장합니다.
+두 번째 명령으로 CLI 이미지를 만들고 세 번째 명령으로 모듈 정보를 확인합니다.
 
 ```sh
 docker build --target package --output type=local,dest=./dist .
-docker build --build-arg PHP_IMAGE=php:8.5.13 --target artifact --output type=local,dest=./dist/linux-8.5.13-64-nts .
-```
-
-첫 번째 명령으로 ZIP 패키지와 체크섬 파일을 생성합니다. 두 번째 명령은 `sevenbridge.so`와 함께 `LICENSE`, `NOTICE` 파일을 내보냅니다. `PHP_IMAGE`를 지정하지 않으면 `php:8.6-cli` 이미지를 사용합니다. 이미지에 `mbstring`이 없는 경우에는 mbregex를 제외한 구성으로 설치하여 PCRE2 기반 대체 구현의 동작을 검증합니다.
-
-</details>
-
-<details>
-<summary><strong>phpize 또는 Windows 전용 스크립트를 이용한 빌드</strong></summary>
-
-Linux에서 직접 빌드하는 경우 운영 환경의 PHP 버전과 일치하는 개발 헤더, `phpize` 및 `php-config`를 사용합니다.
-
-```sh
-phpize
-./configure --enable-sevenbridge
-make -j2
-php -d extension="$PWD/modules/sevenbridge.so" tests/run.php
-```
-
-Windows에서는 x64 MSVC 개발자 PowerShell에서 다음 스크립트를 실행합니다.
-
-```powershell
-.\build-windows.ps1 -PhpDir C:\php -DevelDir C:\php-devel
+docker build -t sevenbridge:local .
+docker run --rm sevenbridge:local php --ri sevenbridge
 ```
 
 </details>
 
-### 배포 패키지 구성
+### 릴리스
 
-CMake는 `dist/` 디렉터리에 환경별 ZIP 패키지와 SHA-256 체크섬 파일을 생성합니다. 각 패키지에는 대상 환경에 맞는 확장 파일 1개, 라이선스와 문의처, 설정 파일 예시 및 검증 스크립트가 포함됩니다.
+[릴리스 워크플로](.github/workflows/release.yml)는 Windows와 Linux용 빌드 8종을 만듭니다.
+배포에 앞서 Linux용 PHP 8.6 NTS의 API를 PHP 7 기준 이미지 다섯 개의 API와 비교하고 패키지 구성을 점검합니다.
 
-```text
-SevenBridge-1.1.0-Linux-x86_64-php8.6.0-64-ts/
-├── LICENSE
-├── NOTICE
-├── sevenbridge.so
-├── conf.d/
-│   └── 30-sevenbridge.ini
-└── tests/
-    ├── compat.php
-    ├── disabled.php
-    ├── ecb.php
-    └── run.php
-```
-
-## 지원 함수 및 메서드
-
-| 분류 | 함수 및 메서드 | 동작 및 제한 사항 |
-| --- | --- | --- |
-| 배열 | `each()` | 현재 배열 요소의 키와 값을 반환한 후 배열의 내부 포인터를 다음 요소로 이동합니다. 배열의 끝에 도달하면 `false`를 반환합니다. 다만, 배열의 끝에서 반환값을 `list()`에 직접 대입하는 경우에는 PHP 8의 경고가 발생하지 않도록 `null`을 반환합니다. 객체를 전달한 경우 일반 공개 속성만 처리합니다. |
-| 표준 함수 | `is_real()`, `get_magic_quotes_gpc()`, `get_magic_quotes_runtime()`, `set_magic_quotes_runtime()`, `restore_include_path()`, `hebrevc()`, `read_exif_data()` | Magic Quotes 관련 함수는 해당 기능이 비활성화된 상태를 기준으로 동작합니다. `read_exif_data()`는 EXIF 확장이 로드된 환경에서만 제공됩니다. |
-| 멀티바이트 정규식 | `mbereg()`, `mberegi()`, `mbereg_replace()`, `mberegi_replace()`, `mbsplit()`, `mbregex_encoding()`, `mbereg_match()`, `mbereg_search*` | 기존 함수명에 대한 별칭 14개를 제공합니다. `mbereg()` 및 `mberegi()`는 참조 배열을 인자로 지정하고 패턴이 일치한 경우, 일치한 문자열의 바이트 수를 반환합니다(최솟값 1). 패턴이 일치하지 않으면 PHP 7.1~7.4의 동작에 따라 참조 배열을 비웁니다. PHP 7.0에서는 패턴이 일치하지 않아도 참조 배열의 기존 값이 유지됩니다. |
-| mbregex 미지원 환경 | `mb_ereg*`, `mb_eregi*`, `mb_split()`, `mb_regex_encoding()`, `mb_regex_set_options()` | UTF-8 인코딩과 PCRE2를 기반으로 mbregex를 대체하며, `i`, `m`, `s`, `x`, `p`, `r` 옵션을 지원합니다. Oniguruma 전용 문법, UTF-8 이외의 인코딩, 일부 캡처 및 치환 규칙은 기존 구현과 동작이 다를 수 있습니다. |
-| 정규식 | `ereg()`, `eregi()`, `ereg_replace()`, `eregi_replace()`, `split()`, `spliti()` | 정규식 처리에 PCRE2를 사용합니다. POSIX 최장 일치 규칙이 적용되는 패턴 등에서는 기존 함수와 다른 결과를 반환할 수 있습니다. |
-| 날짜 및 인코딩 | `strftime()`, `gmstrftime()`, `utf8_encode()`, `utf8_decode()` | PHP에서 해당 내장 함수를 제공하지 않는 경우에만 기존 함수명으로 등록합니다. 날짜 함수는 영문 요일 및 월 이름과 주요 날짜 형식 문자만 지원합니다. 인코딩 함수는 ISO-8859-1과 UTF-8 간의 변환을 지원합니다. |
-| 기존 보조 함수 | `safe_strftime()`, `safe_gmstrftime()`, `safe_mktime()`, `safe_gmmktime()`, `safe_utf8_encode()`, `safe_utf8_decode()`, `__legacy_*` | 이전 버전의 SevenBridge에서 제공하던 보조 함수입니다. |
-| 암호화 | `mcrypt_create_iv()`, `mcrypt_get_block_size()`, `mcrypt_get_iv_size()`, `mcrypt_get_key_size()`, `mcrypt_encrypt()`, `mcrypt_decrypt()` | Rijndael 알고리즘의 128·192·256비트 블록 크기와 CBC 및 ECB 모드를 지원합니다. |
-| 정적 메서드 | `Legacy_Rijndael::blockSize()`, `Legacy_Rijndael::mcrypt_encrypt()`, `Legacy_Rijndael::mcrypt_decrypt()` | 위 mcrypt 호환 함수와 동일한 지원 범위 및 제한 사항이 적용됩니다. |
-
-SevenBridge는 PHP 내장 함수를 재정의하지 않습니다. PHP에서 `mb_ereg()`를 제공하는 경우 해당 버전의 반환형과 사용 중단 예정(Deprecated) 경고가 유지됩니다.
-
-[PHP 8.6에서 사용 중단 예정인 mbregex](https://www.php.net/manual/en/migration86.deprecated.php)를 제외하여 빌드한 PHP 환경에서는 SevenBridge가 제공하는 UTF-8 기반 대체 구현을 사용합니다.
-
-## 호환성 및 보안 유의사항
-
-> [!WARNING]
-> CBC 및 ECB 모드만으로는 암호문의 변조 여부를 확인할 수 없습니다. 외부에서 수신한 암호문은 별도의 무결성 인증 절차를 거친 후 처리해야 합니다. 데이터를 새로 암호화할 때는 [인증 암호화](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html) 방식을 사용해야 합니다.
-
-<details>
-<summary><strong>PHP 버전 간 호환성 및 코드 수정 대상</strong></summary>
-
-SevenBridge의 지원 범위는 일부 함수 및 메서드로 한정되며, PHP 7.x 애플리케이션 전체의 호환성을 보장하지 않습니다.
-
-SevenBridge를 사용하더라도 [PHP 8에서 변경된 문법 및 호출 규칙](https://www.php.net/manual/en/migration80.incompatible.php)이 적용됩니다. 다음 항목에 해당하는 기존 코드는 PHP 8의 규칙에 맞게 수정해야 합니다.
-
-- 중괄호를 사용한 문자열 인덱스 접근
-- 구식 생성자
-- 비정적 메서드의 정적 호출
-- `count(null)` 호출
-- 인자 없는 `mktime()` 호출
-
-SevenBridge는 임의 코드 실행이 가능한 `create_function()` 및 정규식의 코드 평가 옵션도 지원하지 않습니다.
-
-</details>
-
-### 암호화 키 및 초기화 벡터(IV)
-
-SevenBridge는 [PHP mcrypt의 암호화 규칙](https://www.php.net/manual/en/function.mcrypt-encrypt.php)에 따라 길이가 16바이트, 24바이트 또는 32바이트인 암호화 키만 허용합니다. CBC 모드에서 사용하는 IV의 길이는 블록 크기와 일치해야 합니다.
-
-SevenBridge는 암호화 키에 패딩을 추가하거나 일부를 잘라 키 길이를 자동으로 보정하지 않습니다. 기존 시스템에서 키 길이를 자동으로 보정한 경우에는 운영 환경을 이관하기 전에 저장된 암호문을 정상적으로 복호화할 수 있는지 확인해야 합니다.
-
-기존 암호문에 인증 태그를 추가하면 데이터 저장 형식이 변경됩니다. 기존 시스템과 암호문을 교환하는 경우 두 시스템 간 데이터 형식의 호환성을 확인해야 합니다.
-
-### ECB 모드 사용 제한
-
-SevenBridge는 기본 설정에서 ECB 모드의 복호화만 허용합니다.
-
-기존 시스템과의 데이터 교환에 ECB 암호화가 필요한 경우에 한해 격리된 환경의 PHP 시작 설정에 다음 항목을 추가합니다.
-
-```ini
-sevenbridge.allow_ecb_encrypt=1
-```
-
-해당 설정은 PHP 실행 중 `ini_set()`으로 변경할 수 없습니다.
-
-### 함수 비활성화 및 정규식 처리
-
-SevenBridge는 `disable_functions` 설정에 의해 비활성화된 함수 및 비활성화된 함수와 동일한 이름으로 정의된 사용자 함수를 함수 별칭을 통해 호출하지 않습니다.
-
-외부에서 입력받은 값을 정규식 패턴으로 직접 사용하지 마십시오.
-
-SevenBridge를 운영 환경에 적용하기 전에 실제 애플리케이션에서 사용하는 함수의 반환값, 오류 처리 방식, 문자 인코딩 및 날짜 형식을 검증해야 합니다. 기존 암호문의 복호화 가능 여부도 확인해야 합니다.
-
-## 검증 환경
-
-| 구분 | PHP 버전 | 환경 | 검증 결과 |
-| --- | --- | --- | --- |
-| 기존 동작 검증 | 7.0.33, 7.1.33, 7.2.34, 7.3.33, 7.4.33 | Linux 또는 Windows | 버전별 공통 검사 52개 통과 |
-| GitHub Actions | 8.5.13 및 8.6.0 | Windows x64 및 Linux x86-64, TS·NTS | 8개 빌드에서 각각 CTest 검사 4종 통과 |
-| 확장 동작 검증 | 8.5.13 | Windows x64 TS·NTS, Linux x86-64 NTS | 공통 및 로드 검사 53개, 확장 검사 94개 통과 |
-| 확장 동작 검증 | 8.6.0 | Linux x86-64 TS (mbregex 제외) | 공통 및 로드 검사 53개, 확장 검사 110개 통과 |
-
-확장 동작을 검증하는 과정에서 함수 비활성화 및 ECB 설정에 따른 동작을 별도의 PHP 프로세스로 검사했습니다. PHP 7.x 환경은 기존 함수의 동작을 비교하는 용도로만 사용했습니다.
-
-### 설정별 동작 검증
-
-SevenBridge를 로드한 상태에서 다음 명령을 각각 별도의 PHP 프로세스로 실행합니다. 두 번째 명령의 ECB 암호화 허용 설정은 해당 테스트 프로세스에만 적용됩니다.
-
-```sh
-php -d disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt tests/disabled.php
-php -d sevenbridge.allow_ecb_encrypt=1 tests/ecb.php
-```
-
-### PHP 7.x 기준 호환성 검증
-
-`mbstring`과 mbregex가 활성화된 PHP 7.0~7.4 환경에서 다음 명령어를 실행합니다.
-
-```sh
-php tests/compat.php
-```
-
-`tests/compat.php`는 PHP 7.x와 SevenBridge를 로드한 상위 버전의 PHP에서 동일한 함수를 호출하여 호환성을 검증하는 스크립트입니다.
+- `main` 브랜치에서 워크플로를 수동으로 실행하면 빌드와 테스트만 진행합니다.
+- `v1.2.0`처럼 소스 버전과 일치하는 릴리스 태그를 푸시하면 바이너리, ZIP 파일, 체크섬을 게시합니다.
 
 ## 라이선스
 
-SevenBridge는 [PolyForm Noncommercial License 1.0.0](LICENSE)에 따라 비상업적 목적으로 사용할 수 있습니다.
-
-**상업적 이용이 필요하시면** [webesnw@gmail.com](mailto:webesnw@gmail.com)으로 별도 라이선스를 문의해 주세요.
-
----
-
-<div align="center">
-  <a href="#빠른-시작">빠른 시작</a> &nbsp;·&nbsp; <a href="README.md">English documentation</a>
-</div>
+비상업적 사용에는 [PolyForm Noncommercial 1.0.0](LICENSE)이 적용됩니다.<br>
+상업적 용도로 사용하려면 [webesnw@gmail.com](mailto:webesnw@gmail.com)으로 문의해 주세요.

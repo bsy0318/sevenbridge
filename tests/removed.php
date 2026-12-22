@@ -12,7 +12,7 @@ function check_removed($want, $actual, $name)
 
 if (PHP_VERSION_ID >= 80000) {
     check_removed(true, extension_loaded('sevenbridge'), 'extension');
-    check_removed(false, function_exists('create_function'), 'no arbitrary evaluation');
+    check_removed(false, create_function('$cb', 'return $cb();'), 'no arbitrary evaluation');
 }
 check_removed(22, ezmlm_hash('TEST'), 'case folding');
 check_removed(10, ezmlm_hash('abc@EXAMPLE.com'), 'overflow');
@@ -107,6 +107,12 @@ $printed = ob_get_clean();
 check_removed(null, $out, 'print result');
 check_removed((string)new ReflectionFunction('strlen') . "\n", $printed, 'print contents');
 if (extension_loaded('filter')) {
+    check_removed(521, FILTER_SANITIZE_MAGIC_QUOTES, 'legacy filter identifier');
+    check_removed(521, filter_id('magic_quotes'), 'legacy filter lookup');
+    check_removed(true, in_array('magic_quotes', filter_list(), true), 'legacy filter list');
+    $spec = ['a' => 521, 'b' => ['filter' => 521]];
+    check_removed(['a' => "a\\'b", 'b' => "b\\'c"], filter_var_array(['a' => "a'b", 'b' => "b'c"], $spec), 'filter array');
+    check_removed(['a' => 521, 'b' => ['filter' => 521]], $spec, 'filter array unchanged');
     check_removed("a\\'b", filter_var("a'b", FILTER_SANITIZE_MAGIC_QUOTES), 'magic quotes');
     check_removed('https://example.org', filter_var('https://example.org', FILTER_VALIDATE_URL, FILTER_FLAG_SCHEME_REQUIRED | FILTER_FLAG_HOST_REQUIRED), 'URL');
 }

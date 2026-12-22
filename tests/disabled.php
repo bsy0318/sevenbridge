@@ -2,6 +2,11 @@
 if (!extension_loaded('sevenbridge') || function_exists('each') || function_exists('utf8_encode')) {
     throw new RuntimeException('Disabled functions were restored');
 }
+foreach (['create_function', 'filter_var', 'xmlrpc_decode'] as $disabled) {
+    if (in_array($disabled, explode(',', ini_get('disable_functions')), true) && function_exists($disabled)) {
+        throw new RuntimeException($disabled . ' was restored');
+    }
+}
 if (!function_exists('mb_ereg')) {
     function mb_ereg($pattern, $string, &$matches = null) {
         throw new RuntimeException('Unexpected user callback');

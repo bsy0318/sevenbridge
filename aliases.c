@@ -154,7 +154,22 @@ static ZEND_NAMED_FUNCTION(forward_alias)
         zend_function *fn = sevenbridge_internal(aliases[i].target);
         if (!fn) RETURN_FALSE;
         zval *args = ZEND_CALL_ARG(execute_data, 1);
-        zend_call_known_function(fn, NULL, NULL, return_value, ZEND_NUM_ARGS(), args, NULL);
+        if (entry->arg_info == ai_mb_match && ZEND_NUM_ARGS() == 3 && sevenbridge_php7_minor == 0) {
+            zval params[3];
+            ZVAL_COPY_VALUE(&params[0], args);
+            ZVAL_COPY_VALUE(&params[1], &args[1]);
+            ZVAL_NEW_EMPTY_REF(&params[2]);
+            ZVAL_NULL(Z_REFVAL(params[2]));
+            zend_call_known_function(fn, NULL, NULL, return_value, 3, params, NULL);
+            if (!EG(exception) && zend_is_true(return_value)) {
+                zval matches;
+                ZVAL_COPY_DEREF(&matches, &params[2]);
+                ZEND_TRY_ASSIGN_VALUE(&args[2], &matches);
+            }
+            zval_ptr_dtor(&params[2]);
+        } else {
+            zend_call_known_function(fn, NULL, NULL, return_value, ZEND_NUM_ARGS(), args, NULL);
+        }
         if (EG(exception) || entry->arg_info != ai_mb_match || Z_TYPE_P(return_value) != IS_TRUE) return;
 
         if (ZEND_NUM_ARGS() == 3) {

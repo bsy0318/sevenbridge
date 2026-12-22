@@ -11,11 +11,20 @@
 #endif
 
 #define SEVENBRIDGE_VERSION "1.2.0"
+extern unsigned int sevenbridge_php7_minor;
 
 zend_result sevenbridge_register_aliases(void);
 zend_result sevenbridge_register_standard(void);
+zend_result sevenbridge_register_arguments(void);
+const char *sevenbridge_argument_target(zend_string *name, uint32_t argc);
+bool sevenbridge_iconv_encoding(zval *name);
 zend_result sevenbridge_register_methods(void);
 zend_result sevenbridge_register_optional(void);
+zend_result sevenbridge_register_runtime(int number);
+void sevenbridge_filters(bool enable);
+void sevenbridge_method_arguments(bool enable);
+void sevenbridge_language_start(void);
+void sevenbridge_language_stop(void);
 zend_result sevenbridge_register_modules(int number);
 bool sevenbridge_self_test(size_t width);
 zend_function *sevenbridge_internal(const char *name);
@@ -33,6 +42,10 @@ ZEND_BEGIN_MODULE_GLOBALS(sevenbridge)
     char options[8];
     HashTable streams;
     HashTable cursors;
+    zval runtime;
+    bool loading;
+    bool oci_debug;
+    uint32_t lambda_id;
 ZEND_END_MODULE_GLOBALS(sevenbridge)
 
 ZEND_EXTERN_MODULE_GLOBALS(sevenbridge)

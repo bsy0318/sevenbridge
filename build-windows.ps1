@@ -34,20 +34,31 @@ $flags = @(
     "/I$include\ext", "/I$include\ext\date\lib"
 )
 if ($ts) { $flags += '/DZTS=1' }
-$sources = @('sevenbridge.c', 'aliases.c', 'standard.c', 'methods.c', 'optional.c', 'modules.c', 'mbregex.c', 'dates.c', 'regex.c', 'rijndael.c') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sources = @('sevenbridge.c', 'aliases.c', 'standard.c', 'methods.c', 'optional.c', 'modules.c', 'mbregex.c', 'dates.c', 'regex.c', 'rijndael.c', 'runtime.c', 'language.c', 'arguments.c') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $build = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("sevenbridge-" + [guid]::NewGuid()))
 Push-Location -LiteralPath $build.FullName
 try {
+    & $php -n "$PSScriptRoot\cmake\pack.php" "$build\sb_runtime.h"
+    if ($LASTEXITCODE) { throw 'Could not prepare embedded runtime' }
+    $flags += "/I$build"
     & cl.exe @flags @sources "/Fe:$dll" /link "/LIBPATH:$sdk\lib" $lib /IMPLIB:sevenbridge.lib /MACHINE:X64 /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF /INCREMENTAL:NO
     if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
-    $options = @('-n', '-d', ('extension_dir="{0}\ext"' -f $PhpDir), '-d', 'extension=mbstring', '-d', ('extension="{0}"' -f $dll))
+    $options = @('-n', '-d', ('extension="{0}"' -f $dll))
     & $php @options --ri sevenbridge
     if ($LASTEXITCODE -ne 0) { throw 'Extension tests failed' }
     & $php @options "$PSScriptRoot\tests\run.php"
     if ($LASTEXITCODE -ne 0) { throw 'Regression tests failed' }
     & $php @options "$PSScriptRoot\tests\removed.php"
     if ($LASTEXITCODE -ne 0) { throw 'Removed API tests failed' }
-    & $php @options -d 'disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt' "$PSScriptRoot\tests\disabled.php"
+    foreach ($suite in 'surface', 'standalone', 'language', 'arguments', 'constants') {
+        & $php @options -d opcache.enable_cli=1 "$PSScriptRoot\tests\$suite.php"
+        if ($LASTEXITCODE -ne 0) { throw "$suite tests failed" }
+    }
+    foreach ($minor in 0..4) {
+        & $php @options -d "sevenbridge.php7_version=7.$minor" "$PSScriptRoot\tests\parity.php"
+        if ($LASTEXITCODE -ne 0) { throw "PHP 7.$minor behavior comparison failed" }
+    }
+    & $php @options -d 'disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt,create_function,filter_var,xmlrpc_decode' "$PSScriptRoot\tests\disabled.php"
     if ($LASTEXITCODE -ne 0) { throw 'Disabled function tests failed' }
     & $php @options -d sevenbridge.allow_ecb_encrypt=1 "$PSScriptRoot\tests\ecb.php"
     if ($LASTEXITCODE -ne 0) { throw 'ECB compatibility tests failed' }

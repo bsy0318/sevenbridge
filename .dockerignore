@@ -6,14 +6,9 @@
 !CMakePresets.json
 !cmake/
 !cmake/*.cmake
+!cmake/*.php
 !*.h
 !*.c
 !tests/
 !tests/*.php
-!tools/
-!tools/inventory.php
-!tools/upgrade/
-!tools/upgrade/*.php
-!tools/upgrade/composer.json
-!tools/upgrade/composer.lock
-tools/upgrade/vendor/
+!tests/php7.json

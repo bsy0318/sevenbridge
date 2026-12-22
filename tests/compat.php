@@ -55,7 +55,7 @@ same(1, mbereg('(a)?(b)', 'b', $regs), 'optional capture');
 same(['b', false, 'b'], $regs, 'missing capture');
 $regs = ['previous'];
 same(false, mbereg('xyz', 'abc', $regs), 'miss');
-same(PHP_VERSION_ID < 70100 ? ['previous'] : [], $regs, 'registers on miss');
+same(PHP_VERSION_ID < 70100 || ini_get('sevenbridge.php7_version') === '7.0' ? ['previous'] : [], $regs, 'registers on miss');
 same('abc+abc+', mbereg_replace('(abc)', '\\1+', 'abcabc'), 'mbereg_replace');
 same('OK', mberegi_replace('xyz', 'OK', 'XYZ'), 'mberegi_replace');
 same(['a', 'b,c'], mbsplit(',', 'a,b,c', 2), 'mbsplit');

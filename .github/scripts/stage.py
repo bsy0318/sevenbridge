@@ -25,9 +25,9 @@ if hashlib.sha256(package.read_bytes()).hexdigest() != digest:
 output = Path("release")
 output.mkdir()
 with ZipFile(package) as archive:
-    for name in ("LICENSE", "NOTICE", "conf.d/30-sevenbridge.ini", module,
-                 "tests/removed.php", "tools/inventory.php", "tools/upgrade/upgrade.php",
-                 "tools/upgrade/Converter.php", "tools/upgrade/composer.json", "tools/upgrade/composer.lock"):
+    for name in ("LICENSE", "NOTICE", "conf.d/30-sevenbridge.ini", module, "tests/removed.php",
+                 "tests/surface.php", "tests/language.php", "tests/standalone.php",
+                 "tests/arguments.php", "tests/constants.php", "tests/parity.php", "tests/scoped.php", "tests/php7.json"):
         if not archive.getinfo(f"{package.stem}/{name}").file_size:
             raise SystemExit(f"Empty package entry: {name}")
     binary = archive.read(f"{package.stem}/{module}")
