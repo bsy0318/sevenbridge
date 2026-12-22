@@ -114,6 +114,23 @@ static void crypt_block(const rijndael_ctx *ctx, uint8_t *block, bool decrypt)
     ZEND_SECURE_ZERO(tmp, sizeof(tmp));
 }
 
+bool sevenbridge_self_test(size_t width)
+{
+    static const uint8_t aes_zero[] = {
+        0x66, 0xe9, 0x4b, 0xd4, 0xef, 0x8a, 0x2c, 0x3b, 0x88, 0x4c, 0xfa, 0x59, 0xca, 0x34, 0x2b, 0x2e
+    };
+    uint8_t zero[32] = {0}, block[32] = {0};
+    rijndael_ctx ctx = {0};
+    zend_string *key = zend_string_init((char *)zero, 16, false);
+    expand_key(&ctx, key, width);
+    zend_string_release(key);
+    crypt_block(&ctx, block, false);
+    bool valid = width == 16 ? memcmp(aes_zero, block, 16) == 0 : memcmp(zero, block, width) != 0;
+    crypt_block(&ctx, block, true);
+    ZEND_SECURE_ZERO(&ctx, sizeof(ctx));
+    return valid && memcmp(block, zero, width) == 0;
+}
+
 static size_t block_size(zend_string *cipher, zend_string *mode)
 {
     if (!cipher || !mode || (!zend_string_equals_literal_ci(mode, "cbc") &&

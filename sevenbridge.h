@@ -10,9 +10,16 @@
 #error "Build SevenBridge with PHP 8.5+ or a PHP 9.x development kit"
 #endif
 
-#define SEVENBRIDGE_VERSION "1.1.0"
+#define SEVENBRIDGE_VERSION "1.2.0"
 
 zend_result sevenbridge_register_aliases(void);
+zend_result sevenbridge_register_standard(void);
+zend_result sevenbridge_register_methods(void);
+zend_result sevenbridge_register_optional(void);
+zend_result sevenbridge_register_modules(int number);
+bool sevenbridge_self_test(size_t width);
+zend_function *sevenbridge_internal(const char *name);
+void sevenbridge_strip_line(zval *result, zval *line, zend_string *allow, zend_long *state);
 zend_result sevenbridge_register_missing(const zend_function_entry *entries);
 zend_string *sevenbridge_pattern(zend_string *pattern, const char *flags);
 void sevenbridge_replace(zval *return_value, zend_string *regex, zend_string *subject, zval *value);
@@ -24,6 +31,8 @@ ZEND_BEGIN_MODULE_GLOBALS(sevenbridge)
     zend_long offset;
     zval regs;
     char options[8];
+    HashTable streams;
+    HashTable cursors;
 ZEND_END_MODULE_GLOBALS(sevenbridge)
 
 ZEND_EXTERN_MODULE_GLOBALS(sevenbridge)

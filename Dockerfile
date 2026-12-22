@@ -11,6 +11,7 @@ WORKDIR /tmp/sevenbridge
 COPY CMakeLists.txt CMakePresets.json LICENSE NOTICE *.h *.c ./
 COPY cmake/ cmake/
 COPY tests/ tests/
+COPY tools/ tools/
 RUN cmake --workflow --preset linux
 
 FROM scratch AS package
@@ -26,6 +27,7 @@ RUN phpize && ./configure --enable-sevenbridge \
     && php -d extension="$PWD/modules/sevenbridge.so" --ri sevenbridge
 COPY tests/ tests/
 RUN php -d extension="$PWD/modules/sevenbridge.so" tests/run.php \
+    && php -d extension="$PWD/modules/sevenbridge.so" tests/removed.php \
     && php -d extension="$PWD/modules/sevenbridge.so" -d disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt tests/disabled.php \
     && php -d extension="$PWD/modules/sevenbridge.so" -d sevenbridge.allow_ecb_encrypt=1 tests/ecb.php
 

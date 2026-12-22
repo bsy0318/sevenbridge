@@ -81,12 +81,57 @@ same($plain, mcrypt_decrypt($cipher, $key, hex2bin('3ad77bb40d7a3660a89ecaf32466
 same(32, mcrypt_get_key_size($cipher, $mode), 'max key');
 same(false, mcrypt_create_iv(0), 'zero IV size');
 same(false, mcrypt_create_iv(1048577), 'oversized IV');
+same(['cbc', 'ecb'], mcrypt_list_modes(), 'module modes');
+same(['rijndael-128', 'rijndael-192', 'rijndael-256'], mcrypt_list_algorithms(), 'module algorithms');
+same(false, mcrypt_module_open('invalid', '', 'cbc', ''), 'reject unknown algorithm');
+same(false, mcrypt_module_open($cipher, '.', 'cbc', ''), 'no external module paths');
+same(true, mcrypt_module_is_block_mode($mode), 'block mode');
+same(true, mcrypt_module_is_block_algorithm_mode($mode), 'block algorithm mode');
+same(false, mcrypt_module_is_block_mode('bad'), 'reject unknown mode');
+same('Rijndael-128', mcrypt_get_cipher_name($cipher), 'cipher name');
+$td = mcrypt_module_open($cipher, '', $mode, '');
+same('mcrypt', get_resource_type($td), 'module handle');
+same(false, mcrypt_generic($td, $plain), 'uninitialized');
+same(-3, mcrypt_generic_init($td, 'bad', $iv), 'invalid module key');
+same(-1, mcrypt_generic_init($td, $key, 'bad'), 'invalid module IV');
+same(0, mcrypt_generic_init($td, $key, $iv), 'initialize');
+same($encrypted, mcrypt_generic($td, $plain), 'module CBC vector');
+same(true, mcrypt_generic_deinit($td), 'deinitialize');
+same(false, mdecrypt_generic($td, $encrypted), 'no retained key');
+same(true, mcrypt_module_close($td), 'module close');
+same(false, mcrypt_module_close($td), 'double close');
+same(1, count((new ReflectionParameter('mcrypt_generic_init', 1))->getAttributes('SensitiveParameter')), 'module key redaction');
 foreach ([16 => $cipher, 24 => MCRYPT_RIJNDAEL_192, 32 => MCRYPT_RIJNDAEL_256] as $width => $algorithm) {
     same($width, Legacy_Rijndael::blockSize($algorithm, $mode), 'static block size');
     same($width, mcrypt_get_block_size($algorithm, $mode), 'block size');
     same($width, mcrypt_get_iv_size($algorithm, $mode), 'IV size');
     $vector = mcrypt_create_iv($width);
     same($width, strlen($vector), 'random IV');
+    $td = mcrypt_module_open($algorithm, '', $mode, '');
+    same(true, mcrypt_module_self_test($algorithm), 'module self test');
+    same(0, mcrypt_enc_self_test($td), 'descriptor self test');
+    same(true, mcrypt_module_is_block_algorithm($algorithm), 'module block');
+    same(true, mcrypt_enc_is_block_algorithm($td), 'descriptor block');
+    same(true, mcrypt_enc_is_block_algorithm_mode($td), 'descriptor block algorithm mode');
+    same(true, mcrypt_enc_is_block_mode($td), 'descriptor block mode');
+    same($width, mcrypt_module_get_algo_block_size($algorithm), 'module width');
+    same($width, mcrypt_enc_get_block_size($td), 'descriptor width');
+    same($width, mcrypt_enc_get_iv_size($td), 'descriptor IV');
+    same(32, mcrypt_module_get_algo_key_size($algorithm), 'module key');
+    same(32, mcrypt_enc_get_key_size($td), 'descriptor key');
+    same([16, 24, 32], mcrypt_module_get_supported_key_sizes($algorithm), 'module key sizes');
+    same([16, 24, 32], mcrypt_enc_get_supported_key_sizes($td), 'descriptor key sizes');
+    same(ucfirst($algorithm), mcrypt_enc_get_algorithms_name($td), 'descriptor name');
+    same('CBC', mcrypt_enc_get_modes_name($td), 'mode name');
+    $blocks = str_repeat('X', 2 * $width);
+    $expected = mcrypt_encrypt($algorithm, $key, $blocks, $mode, $vector);
+    same(0, mcrypt_generic_init($td, $key, $vector), 'init CBC stream');
+    $first = mcrypt_generic($td, substr($blocks, 0, $width));
+    $second = mcrypt_generic($td, substr($blocks, $width));
+    same($expected, $first . $second, 'CBC chaining');
+    same(0, mcrypt_generic_init($td, $key, $vector), 'reset CBC stream');
+    same($blocks, mdecrypt_generic($td, $first) . mdecrypt_generic($td, $second), 'decrypt chaining');
+    same(true, mcrypt_module_close($td), 'release handle');
     foreach ([16, 24, 32] as $size) {
         $secret = str_repeat('K', $size);
         $data = str_repeat('x', $width) . "\0ok";
@@ -108,8 +153,13 @@ set_error_handler(function ($level, $message) use (&$warnings) {
     $warnings[] = $message;
 });
 same(false, mcrypt_encrypt($cipher, $key, $plain, MCRYPT_MODE_ECB), 'ECB blocked');
+$td = mcrypt_module_open($cipher, '', MCRYPT_MODE_ECB, '');
+same(0, mcrypt_generic_init($td, $key, ''), 'ECB initialize for old data');
+same(false, mcrypt_generic($td, $plain), 'module ECB blocked');
+same($plain, mdecrypt_generic($td, hex2bin('3ad77bb40d7a3660a89ecaf32466ef97')), 'module ECB read');
+mcrypt_module_close($td);
 restore_error_handler();
-same(1, count($warnings), 'ECB warning');
+same(2, count($warnings), 'ECB warnings');
 foreach (['mcrypt_encrypt', 'mcrypt_decrypt'] as $name) {
     foreach ([$name, ['Legacy_Rijndael', $name]] as $callable) {
         foreach (['key', 'data'] as $arg) {

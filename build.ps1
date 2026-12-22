@@ -2,7 +2,7 @@ param(
     [string[]]$Preset,
     [switch]$Docker,
     [switch]$All,
-    [string[]]$PhpImage = @('php:8.5.13', 'php:8.6-cli'),
+    [string[]]$PhpImage = @('php:8.5-cli', 'php:8.6-cli'),
     [switch]$Help
 )
 

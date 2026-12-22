@@ -4,6 +4,7 @@
 /build/
 /include/
 /modules/
+/tools/upgrade/vendor/
 /*.dep
 /*.la
 /*.lo

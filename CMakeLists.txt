@@ -11,7 +11,7 @@ project(SevenBridge VERSION "${module_version}" LANGUAGES C)
 
 include(cmake/PHP.cmake)
 
-add_library(sevenbridge MODULE sevenbridge.c aliases.c dates.c mbregex.c regex.c rijndael.c sevenbridge.h)
+add_library(sevenbridge MODULE sevenbridge.c aliases.c standard.c methods.c optional.c modules.c dates.c mbregex.c regex.c rijndael.c sevenbridge.h)
 set_target_properties(sevenbridge PROPERTIES
     PREFIX ""
     C_STANDARD 11
@@ -44,11 +44,18 @@ enable_testing()
 list(APPEND php_command -d "extension=\"$<TARGET_FILE:sevenbridge>\"")
 add_test(NAME module COMMAND ${php_command} --ri sevenbridge)
 add_test(NAME regression COMMAND ${php_command} "${PROJECT_SOURCE_DIR}/tests/run.php")
+add_test(NAME removed COMMAND ${php_command} "${PROJECT_SOURCE_DIR}/tests/removed.php")
+if(WIN32 AND EXISTS "${php_dir}/ext/php_gmp.dll" AND EXISTS "${php_dir}/ext/php_gd.dll" AND EXISTS "${php_dir}/ext/php_ldap.dll")
+    add_test(NAME optional COMMAND ${php_command} -d "extension=\"${php_dir}/ext/php_gmp.dll\""
+        -d "extension=\"${php_dir}/ext/php_gd.dll\"" -d "extension=\"${php_dir}/ext/php_ldap.dll\""
+        "${PROJECT_SOURCE_DIR}/tests/optional.php")
+    set_tests_properties(optional PROPERTIES TIMEOUT 60 FAIL_REGULAR_EXPRESSION "PHP Startup:|Unable to load dynamic library|Fatal error:")
+endif()
 add_test(NAME disabled COMMAND ${php_command}
     -d disable_functions=mb_ereg,each,utf8_encode,mcrypt_encrypt "${PROJECT_SOURCE_DIR}/tests/disabled.php")
 add_test(NAME ecb COMMAND ${php_command}
     -d sevenbridge.allow_ecb_encrypt=1 "${PROJECT_SOURCE_DIR}/tests/ecb.php")
-set_tests_properties(module regression disabled ecb PROPERTIES
+set_tests_properties(module regression removed disabled ecb PROPERTIES
     TIMEOUT 60 FAIL_REGULAR_EXPRESSION "PHP Startup:|Unable to load dynamic library|Fatal error:")
 
 add_custom_target(check
@@ -60,7 +67,10 @@ file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/30-sevenbridge.ini" CONTENT "extension
 install(TARGETS sevenbridge LIBRARY DESTINATION .)
 install(FILES LICENSE NOTICE DESTINATION .)
 install(FILES "${CMAKE_BINARY_DIR}/30-sevenbridge.ini" DESTINATION conf.d)
-install(FILES tests/compat.php tests/run.php tests/disabled.php tests/ecb.php DESTINATION tests)
+install(FILES tests/compat.php tests/run.php tests/removed.php tests/optional.php tests/disabled.php tests/ecb.php DESTINATION tests)
+install(FILES tools/inventory.php DESTINATION tools)
+install(FILES tools/upgrade/composer.json tools/upgrade/composer.lock tools/upgrade/Converter.php
+    tools/upgrade/upgrade.php tools/upgrade/test.php DESTINATION tools/upgrade)
 
 set(CPACK_GENERATOR ZIP)
 set(CPACK_PACKAGE_FILE_NAME "SevenBridge-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-php${php_abi}")

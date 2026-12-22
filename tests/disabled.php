@@ -15,4 +15,8 @@ if (function_exists('mcrypt_encrypt') ||
     Legacy_Rijndael::mcrypt_encrypt('rijndael-128', $key, 'data', 'cbc', str_repeat('x', 16)) !== false) {
     throw new RuntimeException('Disabled encryption was accessible');
 }
+$td = mcrypt_module_open('rijndael-128', '', 'cbc', '');
+if (mcrypt_generic_init($td, $key, str_repeat('x', 16)) !== 0 || mcrypt_generic($td, 'data') !== false) {
+    throw new RuntimeException('Module bypassed disabled encryption');
+}
 echo "disable_functions checks passed\n";

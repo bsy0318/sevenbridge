@@ -1,5 +1,6 @@
 #include "sevenbridge.h"
 #include "Zend/zend_attributes.h"
+#include "Zend/zend_weakrefs.h"
 #include "ext/standard/info.h"
 
 ZEND_DECLARE_MODULE_GLOBALS(sevenbridge)
@@ -268,6 +269,15 @@ PHP_MINIT_FUNCTION(sevenbridge)
         return FAILURE;
     }
     if (sevenbridge_register_aliases() == FAILURE) return FAILURE;
+    if (sevenbridge_register_standard() == FAILURE) return FAILURE;
+    if (sevenbridge_register_methods() == FAILURE) return FAILURE;
+    if (sevenbridge_register_optional() == FAILURE) return FAILURE;
+    if (sevenbridge_register_modules(module_number) == FAILURE) return FAILURE;
+    if (zend_hash_str_exists(CG(function_table), ZEND_STRL("filter_var"))) {
+        REGISTER_LONG_CONSTANT("FILTER_SANITIZE_MAGIC_QUOTES", 523, CONST_PERSISTENT);
+        REGISTER_LONG_CONSTANT("FILTER_FLAG_SCHEME_REQUIRED", 65536, CONST_PERSISTENT);
+        REGISTER_LONG_CONSTANT("FILTER_FLAG_HOST_REQUIRED", 131072, CONST_PERSISTENT);
+    }
     if (sevenbridge_register_missing(fallbacks) == FAILURE) return FAILURE;
     REGISTER_INI_ENTRIES();
     zend_class_entry ce;
@@ -290,6 +300,7 @@ PHP_MINIT_FUNCTION(sevenbridge)
 
 PHP_MSHUTDOWN_FUNCTION(sevenbridge)
 {
+    php_stream_filter_unregister_factory("string.strip_tags");
     UNREGISTER_INI_ENTRIES();
     return SUCCESS;
 }
@@ -300,6 +311,8 @@ PHP_RINIT_FUNCTION(sevenbridge)
     ZEND_TSRMLS_CACHE_UPDATE();
 #endif
     SB_G(subject) = NULL;
+    zend_hash_init(&SB_G(streams), 0, NULL, NULL, false);
+    zend_hash_init(&SB_G(cursors), 0, NULL, NULL, false);
     SB_G(regex) = NULL;
     SB_G(offset) = 0;
     ZVAL_UNDEF(&SB_G(regs));
@@ -309,6 +322,8 @@ PHP_RINIT_FUNCTION(sevenbridge)
 
 PHP_RSHUTDOWN_FUNCTION(sevenbridge)
 {
+    zend_hash_destroy(&SB_G(streams));
+    zend_weakrefs_hash_destroy(&SB_G(cursors));
     if (SB_G(subject)) zend_string_release(SB_G(subject));
     if (SB_G(regex)) zend_string_release(SB_G(regex));
     zval_ptr_dtor(&SB_G(regs));
@@ -329,6 +344,14 @@ static const zend_module_dep sevenbridge_deps[] = {
     ZEND_MOD_REQUIRED("pcre")
     ZEND_MOD_REQUIRED("date")
     ZEND_MOD_REQUIRED("random")
+    ZEND_MOD_OPTIONAL("gd")
+    ZEND_MOD_OPTIONAL("gmp")
+    ZEND_MOD_OPTIONAL("imap")
+    ZEND_MOD_OPTIONAL("ldap")
+    ZEND_MOD_OPTIONAL("exif")
+    ZEND_MOD_OPTIONAL("zlib")
+    ZEND_MOD_OPTIONAL("filter")
+    ZEND_MOD_OPTIONAL("fileinfo")
     ZEND_MOD_CONFLICTS("mcrypt")
     ZEND_MOD_END
 };

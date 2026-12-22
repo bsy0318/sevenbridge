@@ -70,7 +70,7 @@ ZEND_BEGIN_ARG_INFO_EX(ai_exif, 0, 0, 1)
     ZEND_ARG_INFO_WITH_DEFAULT_VALUE(0, thumbnail, "false")
 ZEND_END_ARG_INFO()
 
-static zend_function *internal_function(const char *name)
+zend_function *sevenbridge_internal(const char *name)
 {
     zend_function *fn = zend_fetch_function_str(name, strlen(name));
     return fn && fn->type == ZEND_INTERNAL_FUNCTION ? fn : NULL;
@@ -79,7 +79,7 @@ static zend_function *internal_function(const char *name)
 static ZEND_NAMED_FUNCTION(restore_path)
 {
     ZEND_PARSE_PARAMETERS_NONE();
-    zend_function *restore = internal_function("ini_restore");
+    zend_function *restore = sevenbridge_internal("ini_restore");
     if (!restore) RETURN_FALSE;
     zval setting;
     ZVAL_STRING(&setting, "include_path");
@@ -89,8 +89,8 @@ static ZEND_NAMED_FUNCTION(restore_path)
 
 static ZEND_NAMED_FUNCTION(legacy_hebrevc)
 {
-    zend_function *hebrev = internal_function("hebrev");
-    zend_function *nl2br = internal_function("nl2br");
+    zend_function *hebrev = sevenbridge_internal("hebrev");
+    zend_function *nl2br = sevenbridge_internal("nl2br");
     if (!hebrev || !nl2br) RETURN_FALSE;
     zval visual;
     zend_call_known_function(hebrev, NULL, NULL, &visual, ZEND_NUM_ARGS(), ZEND_CALL_ARG(execute_data, 1), NULL);
@@ -151,7 +151,7 @@ static ZEND_NAMED_FUNCTION(forward_alias)
         const zend_function_entry *entry = &aliases[i].entry;
         if (!zend_string_equals_cstr(name, entry->fname, strlen(entry->fname))) continue;
 
-        zend_function *fn = internal_function(aliases[i].target);
+        zend_function *fn = sevenbridge_internal(aliases[i].target);
         if (!fn) RETURN_FALSE;
         zval *args = ZEND_CALL_ARG(execute_data, 1);
         zend_call_known_function(fn, NULL, NULL, return_value, ZEND_NUM_ARGS(), args, NULL);
